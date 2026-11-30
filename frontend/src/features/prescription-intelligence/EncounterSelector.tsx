@@ -3,7 +3,7 @@ import { interfaceText } from "@/lib/productLanguage";
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { Plus, Check, Loader2 } from "lucide-react";
+import { AlertTriangle, Cake, CalendarDays, Check, Clock, Loader2, MessageSquareQuote, Plus, Ticket } from "lucide-react";
 import type { usePrescription } from "./usePrescription";
 import { buttonStyle, controlStyle, Unavailable } from "./PageFrame";
 import { visitDetails } from "./visitDetails";
@@ -67,6 +67,86 @@ function PatientSummary({ rx }: { rx: Prescription }) {
   );
 }
 
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "P") + (parts[1]?.[0] ?? "")).toUpperCase();
+}
+
+function formatDate(value: string) {
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Patient card for a visit opened from the Consultation Room (Step 1). */
+function HandoffPatientCard({ rx }: { rx: Prescription }) {
+  const patient = rx.activePatient!;
+  const visit = rx.activeConsultation!;
+  const details = visitDetails(visit, rx.activeAnalysis);
+  const token = /\((#[^)]+)\)/.exec(visit.reason)?.[1];
+  const started = new Date(visit.started_at);
+  const child = patient.age_years != null && patient.age_years < 18;
+  const facts = [
+    { icon: Cake, label: "Age", value: patient.age_years != null ? `${patient.age_years} years` : "Not recorded" },
+    { icon: CalendarDays, label: "Date of birth", value: patient.birthday ? formatDate(patient.birthday) : "Not recorded" },
+    ...(token ? [{ icon: Ticket, label: "Queue token", value: token }] : []),
+    { icon: Clock, label: "Visit started", value: Number.isNaN(started.getTime()) ? "—" : started.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) },
+  ];
+  return (
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="flex flex-wrap items-center gap-4 bg-gradient-to-r from-purple-50 via-indigo-50/60 to-white px-5 py-4">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-600 text-lg font-black text-white shadow-md shadow-purple-600/20">
+          {initials(patient.display_name || patient.username)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-lg font-black tracking-tight text-slate-900">{patient.display_name || patient.username}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-slate-600 ring-1 ring-slate-200">Patient #{patient.id}</span>
+            {patient.username !== patient.display_name && (
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-slate-600 ring-1 ring-slate-200">@{patient.username}</span>
+            )}
+            {child && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800">Child · weight needed below</span>}
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" /> In consultation
+        </span>
+      </div>
+
+      <dl className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-4">
+        {facts.map(({ icon: Icon, label, value }) => (
+          <div key={label} className="flex items-center gap-2.5 bg-white px-4 py-3">
+            <Icon className="h-4 w-4 shrink-0 text-purple-500" aria-hidden="true" />
+            <div className="min-w-0">
+              <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{label}</dt>
+              <dd className="truncate text-sm font-bold text-slate-800">{value}</dd>
+            </div>
+          </div>
+        ))}
+      </dl>
+
+      {patient.age_years == null && (
+        <p className="flex items-start gap-2 border-t border-amber-100 bg-amber-50 px-5 py-2.5 text-xs text-amber-800">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {patient.dob_status === "future"
+            ? "The registered date of birth is in the future. Correct the registration record."
+            : "No valid date of birth is registered, so age-based dose checks cannot run."}
+        </p>
+      )}
+
+      {details.complaint && (
+        <div className="border-t border-slate-100 px-5 py-4">
+          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" /> Chief complaint (from the consultation)
+          </p>
+          <p className="mt-1.5 rounded-xl border-l-4 border-purple-400 bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700" data-testid="current-visit-complaint">
+            {details.complaint}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function EncounterSelector({ rx, allowManualVisit = true, handoffOnly = false }: { rx: Prescription; allowManualVisit?: boolean; handoffOnly?: boolean }) {
   const [savedMessage, setSavedMessage] = useState("");
   const visits = rx.consultations.filter((item) => item.patient === rx.activePatient?.id);
@@ -83,12 +163,7 @@ export function EncounterSelector({ rx, allowManualVisit = true, handoffOnly = f
         </Unavailable>
       );
     }
-    return (
-      <div className="space-y-4">
-        <PatientSummary rx={rx} />
-        <VisitSummary rx={rx} />
-      </div>
-    );
+    return <HandoffPatientCard rx={rx} />;
   }
 
   return (

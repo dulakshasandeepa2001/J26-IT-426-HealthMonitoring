@@ -130,10 +130,13 @@ class ConsultationViewSet(DoctorAccess, mixins.CreateModelMixin, viewsets.ReadOn
             return Response({'detail': 'The booked patient is not an active, approved registered patient.'}, status=409)
 
         reason = f'Live queue appointment #{appointment.pk} ({appointment.token_label})'
+        # "start_new": the doctor pressed "Accept & Proceed" for a fresh prescription, so earlier
+        # progress for this appointment (diagnosis, analysis, pad) is not carried into it.
+        start_new = serializers.BooleanField().run_validation(request.data.get('start_new', False))
         with transaction.atomic():
-            consultation = PrescriptionContextConsultation.objects.select_for_update().filter(
+            consultation = None if start_new else PrescriptionContextConsultation.objects.select_for_update().filter(
                 doctor=request.user, patient=patient, reason=reason,
-            ).first()
+            ).order_by('-started_at', '-created_at').first()
             created = consultation is None
             if created:
                 consultation = PrescriptionContextConsultation.objects.create(

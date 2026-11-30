@@ -90,6 +90,16 @@ class LiveQueueHandoffTests(TestCase):
         self.assertEqual(second.data['analysis_status'], 'already_saved')
         self.assertEqual(Consultation.objects.filter(patient=self.patient).count(), 1)
 
+    def test_start_new_opens_a_fresh_visit_with_the_new_analysis(self):
+        first = self.open(analysis=VOICE_ANALYSIS)
+        second = self.open(analysis=VOICE_ANALYSIS, start_new=True)
+        self.assertEqual(second.status_code, 201)
+        self.assertNotEqual(second.data['consultation']['id'], first.data['consultation']['id'])
+        self.assertEqual(second.data['analysis_status'], 'saved')
+        # Without start_new the latest visit is reused.
+        third = self.open()
+        self.assertEqual(third.data['consultation']['id'], second.data['consultation']['id'])
+
     def test_other_doctors_appointment_is_rejected(self):
         self.client.force_login(self.other_doctor)
         self.assertEqual(self.open(analysis=VOICE_ANALYSIS).status_code, 404)

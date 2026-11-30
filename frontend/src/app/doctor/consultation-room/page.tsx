@@ -373,6 +373,8 @@ export default function ConsultationRoom() {
         analysis: aiAnalysis,
         selected_condition: diagnosis,
         language: consultationLanguage === "auto" ? "en" : consultationLanguage,
+        // Every "Accept & Proceed" starts a new prescription from Step 1 with this analysis.
+        start_new: true,
       });
       // Carry the doctor's selected diagnosis too: a saved analysis is never replaced, so a later
       // re-selection on this dashboard must still reach Step 3.

@@ -182,6 +182,8 @@ export async function openConsultationFromAppointment(data: {
   analysis?: unknown;
   selected_condition?: unknown;
   language?: string;
+  /** Open a fresh visit instead of continuing earlier progress for this appointment. */
+  start_new?: boolean;
 }): Promise<AppointmentHandoff> {
   return apiRequest("/api/prescription/consultations/from-appointment/", {
     method: "POST",
