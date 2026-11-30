@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   User, Mic, MicOff, Plus, Trash2, CheckCircle2, Clock, AlertCircle, Pill, Activity, Users, Sparkles,
-  ChevronRight, HeartPulse, ClipboardList, History, Calendar, Search, ShieldAlert, ArrowRight, RefreshCw,
+  ChevronRight, HeartPulse, History, Calendar, Search, ShieldAlert, ArrowRight, RefreshCw,
   X, Power, Radio, Upload,
 } from "lucide-react";
 import { apiRequest, apiBaseUrl, getSession } from "@/lib/api";
@@ -333,9 +333,8 @@ export default function ConsultationRoom() {
   const capturedLiveTextRef = React.useRef<string>("");
   const [consultationLanguage, setConsultationLanguage] = useState<"si" | "en" | "auto">("si");
 
-  const [transcript, setTranscript] = useState(
-    "Doctor, the patient reports high fever, severe headache, and nausea for 3 days."
-  );
+  // Only what comes from the recorded or uploaded consultation audio; never a default text.
+  const [transcript, setTranscript] = useState("");
   const [aiAnalysis, setAiAnalysis] = useState<VoiceAnalysis | null>(null);
   const [selectedCondition, setSelectedCondition] = useState<VoiceDiagnosis | null>(null);
   const [analyzingAi, setAnalyzingAi] = useState(false);
@@ -717,14 +716,14 @@ export default function ConsultationRoom() {
         await handleCallPatient(nextWaiting);
       }
       setIsListening(false);
-      setTranscript("Listening for patient consultation notes...");
+      setTranscript("");
       setAiAnalysis(null);
       setHistorySearch("");
       setSelectedReceipt(null);
     } else if (currentPatientIndex < queue.length - 1) {
       setCurrentPatientIndex((prev) => prev + 1);
       setIsListening(false);
-      setTranscript("Listening for patient consultation notes...");
+      setTranscript("");
       setAiAnalysis(null);
       setHistorySearch("");
       setSelectedReceipt(null);
@@ -992,10 +991,9 @@ export default function ConsultationRoom() {
       </div>
 
       {/* ========================================================================= */}
-      {/* MAIN BODY: 3 COLUMNS                                                      */}
-      {/* Column 1 (3/12): Live Consultation Queue                                  */}
-      {/* Column 2 (5/12): Current Patient & Central Voice Mic                      */}
-      {/* Column 3 (4/12): Patient Reception & Past Prescription History (Right)   */}
+      {/* MAIN BODY: 2 COLUMNS                                                      */}
+      {/* Column 1 (4/12): Live Consultation Queue + Past Prescription History      */}
+      {/* Column 2 (8/12): Current Patient & Voice Diagnostic Engine (wide)         */}
       {/* ========================================================================= */}
       <main className="flex-grow max-w-[1700px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -1003,7 +1001,7 @@ export default function ConsultationRoom() {
         {/* ======================================================================= */}
         {/* COLUMN 1: "Next Patient" Queue OR Doctor Scheduled Tasks (get_tasks)    */}
         {/* ======================================================================= */}
-        <div className="lg:col-span-3 space-y-4">
+        <div className="lg:col-span-4 space-y-4">
 
           {/* Tab Switcher: Queue vs Tasks */}
           <div className="flex p-1 bg-slate-200/80 rounded-2xl border border-slate-300/60">
@@ -1398,12 +1396,130 @@ export default function ConsultationRoom() {
             </div>
           )}
 
+
+          {/* Past prescriptions for the patient in front of the doctor (below the queue). */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4 flex flex-col justify-between">
+            
+            <div className="space-y-4">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
+                    <History className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                      Prescription History
+                    </h3>
+                    <p className="text-[10px] text-slate-500">
+                      Past receipts & medications for {currentPatient?.name}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
+                  {currentPatient?.pastPrescriptions.length || 0} Records
+                </span>
+              </div>
+
+              {/* Search in Past Prescriptions */}
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search past medicine, diagnosis..."
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-purple-600"
+                />
+              </div>
+
+              {/* Past Prescriptions Timeline / Receipt List */}
+              <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+                {filteredPastPrescriptions.length === 0 ? (
+                  <div className="py-12 text-center text-slate-400 text-xs">
+                    <History className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                    <p className="font-semibold text-slate-500">No past prescription history found.</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Previous treatment records will appear here.</p>
+                  </div>
+                ) : (
+                  filteredPastPrescriptions.map((rx) => {
+                    const isSelected = selectedReceipt?.id === rx.id;
+
+                    return (
+                      <div
+                        key={rx.id}
+                        onClick={() => setSelectedReceipt(isSelected ? null : rx)}
+                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer space-y-2.5 ${
+                          isSelected
+                            ? "bg-purple-50/70 border-purple-300 shadow-sm"
+                            : "bg-slate-50/70 hover:bg-slate-100/70 border-slate-200"
+                        }`}
+                      >
+                        {/* Receipt Top: Date, Receipt ID, Diagnosis Badge */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <Calendar className="w-3 h-3 text-purple-600" />
+                              <span className="text-xs font-bold text-slate-900">{rx.date}</span>
+                              <span className="text-[10px] font-mono text-slate-400">({rx.receiptNumber})</span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 font-medium block mt-0.5">
+                              {rx.doctor} &bull; {rx.clinic}
+                            </span>
+                          </div>
+
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 uppercase tracking-wide shrink-0">
+                            {rx.diagnosis}
+                          </span>
+                        </div>
+
+                        {/* Prescribed Medicines List */}
+                        <div className="space-y-1.5 pt-2 border-t border-slate-200/60">
+                          {rx.medicines.map((med, mIdx) => (
+                            <div key={mIdx} className="flex justify-between items-center text-xs bg-white p-2 rounded-xl border border-slate-200/50">
+                              <div className="flex items-center gap-1.5">
+                                <Pill className="w-3 h-3 text-purple-600 shrink-0" />
+                                <span className="font-bold text-slate-800 text-[11px]">{med.name}</span>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-[10px] text-slate-600 font-mono font-semibold block">{med.dosage}</span>
+                                <span className="text-[9px] text-slate-400 block">{med.frequency}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Doctor's Past Notes if present */}
+                        {rx.notes && (
+                          <p className="text-[10px] text-slate-600 italic bg-white/80 p-2 rounded-xl border border-slate-200/40">
+                            &ldquo;{rx.notes}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+            </div>
+
+            {/* Quick Practice Tip Box */}
+            <div className="pt-3 border-t border-slate-100">
+              <div className="p-3 bg-purple-50/60 border border-purple-100 rounded-2xl flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+                <p className="text-[11px] text-slate-600 leading-snug">
+                  <strong>Clinical Safety Note:</strong> Verify patient antibiotic sensitivity against previous responses prior to prescribing.
+                </p>
+              </div>
+            </div>
+
+          </div>
         </div>
 
         {/* ======================================================================= */}
-        {/* COLUMN 2: Current Patient Details + Central Voice Mic (5 / 12 Cols)     */}
+        {/* COLUMN 2: Current Patient Details + Voice Diagnostic Engine (8 / 12)    */}
         {/* ======================================================================= */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-8 space-y-6">
 
           {/* --------------------------------------------------------------------- */}
           {/* A. CURRENT PATIENT DETAILS BANNER                                    */}
@@ -1445,10 +1561,6 @@ export default function ConsultationRoom() {
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 font-medium mt-1">
                         <span><strong>Age:</strong> {currentPatient.age == null ? NOT_RECORDED : `${currentPatient.age} Yrs`}</span>
-                        <span className="text-slate-300">&bull;</span>
-                        <span><strong>Gender:</strong> {currentPatient.gender}</span>
-                        <span className="text-slate-300">&bull;</span>
-                        <span><strong>Blood Group:</strong> <strong className="text-purple-700">{currentPatient.bloodGroup}</strong></span>
                         {currentPatient.phone && (
                           <>
                             <span className="text-slate-300">&bull;</span>
@@ -1459,54 +1571,25 @@ export default function ConsultationRoom() {
                     </div>
                   </div>
 
-                  {/* Allergy Badges */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase mr-1">Allergies:</span>
-                    {currentPatient.allergies.length === 0 && (
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        Not recorded — review in the Prescription Workspace
-                      </span>
-                    )}
-                    {currentPatient.allergies.map((allergy, i) => (
-                      <span key={i} className="text-[11px] bg-rose-50 text-rose-700 border border-rose-200 font-bold px-2.5 py-0.5 rounded-lg flex items-center gap-1 shadow-sm">
-                        <AlertCircle className="w-3 h-3 text-rose-600" />
-                        {allergy}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Complaint & Lab Details / History Row */}
-                <div className="space-y-3 pt-1">
-                  
-                  {/* Chief Complaint */}
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase mb-1 flex items-center gap-1.5">
-                      <HeartPulse className="w-3.5 h-3.5 text-purple-600" />
-                      <span>Chief Consultation Complaint</span>
-                    </div>
-                    <p className="text-xs text-slate-800 font-medium leading-relaxed">
-                      {currentPatient.complaint}
-                    </p>
-                  </div>
-
-                  {/* Lab Details / History */}
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
-                    <div className="text-[11px] font-bold text-slate-500 uppercase mb-1 flex items-center gap-1.5">
-                      <ClipboardList className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Lab Details & Clinical History</span>
-                    </div>
-                    <ul className="text-xs text-slate-700 space-y-1 font-medium">
-                      {currentPatient.labHistory.map((item, idx) => (
-                        <li key={idx} className="flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                          <span>{item}</span>
-                        </li>
+                  {/* Allergies are reviewed and saved in Step 2 of the Prescription Workspace; shown here only when known. */}
+                  {currentPatient.allergies.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase mr-1">Allergies:</span>
+                      {currentPatient.allergies.map((allergy, i) => (
+                        <span key={i} className="text-[11px] bg-rose-50 text-rose-700 border border-rose-200 font-bold px-2.5 py-0.5 rounded-lg flex items-center gap-1 shadow-sm">
+                          <AlertCircle className="w-3 h-3 text-rose-600" />
+                          {allergy}
+                        </span>
                       ))}
-                    </ul>
-                  </div>
-
+                    </div>
+                  )}
                 </div>
+
+                {/* Reason for visit, as given by the patient when booking */}
+                <p className="flex items-start gap-2 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800">
+                  <HeartPulse className="mt-0.5 h-3.5 w-3.5 shrink-0 text-purple-600" />
+                  <span><strong className="font-bold text-slate-500">Reason for visit:</strong> {currentPatient.complaint}</span>
+                </p>
 
               </div>
             ) : (
@@ -1546,7 +1629,7 @@ export default function ConsultationRoom() {
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
                 }`}
               >
-                🇱🇰 සිංහල (Sinhala)
+                Sinhala
               </button>
               <button
                 type="button"
@@ -1557,7 +1640,7 @@ export default function ConsultationRoom() {
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
                 }`}
               >
-                🇬🇧 English
+                English
               </button>
               <button
                 type="button"
@@ -1568,7 +1651,7 @@ export default function ConsultationRoom() {
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
                 }`}
               >
-                🌐 Auto
+                Auto
               </button>
             </div>
 
@@ -1667,12 +1750,14 @@ export default function ConsultationRoom() {
                   )}
                 </div>
               </div>
+              {/* Read-only: filled only by the recorded or uploaded consultation audio. */}
               <textarea
                 value={transcript}
-                onChange={(e) => setTranscript(e.target.value)}
+                readOnly
+                aria-label="Consultation transcript from audio"
                 rows={3}
                 className="w-full bg-transparent border-none text-xs text-slate-800 focus:outline-none resize-none font-medium leading-relaxed"
-                placeholder="Doctor consultation notes will appear here in real time..."
+                placeholder={isListening ? "Listening… the transcript appears here as the consultation is spoken." : "Record or upload the consultation audio. The transcript appears here."}
               />
 
               {/* Action Buttons: Clear & Analyze with AI Engine */}
@@ -2001,130 +2086,6 @@ export default function ConsultationRoom() {
             })()}
 
           </section>
-
-        </div>
-
-        {/* ======================================================================= */}
-        {/* COLUMN 3 (RIGHT): PATIENT PAST PRESCRIPTION & RECEPTION HISTORY (4/12) */}
-        {/* ======================================================================= */}
-        <div className="lg:col-span-4 space-y-4">
-          
-          <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4 flex flex-col justify-between min-h-[640px]">
-            
-            <div className="space-y-4">
-              {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
-                    <History className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                      Prescription History
-                    </h3>
-                    <p className="text-[10px] text-slate-500">
-                      Past receipts & medications for {currentPatient?.name}
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
-                  {currentPatient?.pastPrescriptions.length || 0} Records
-                </span>
-              </div>
-
-              {/* Search in Past Prescriptions */}
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search past medicine, diagnosis..."
-                  value={historySearch}
-                  onChange={(e) => setHistorySearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-purple-600"
-                />
-              </div>
-
-              {/* Past Prescriptions Timeline / Receipt List */}
-              <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-                {filteredPastPrescriptions.length === 0 ? (
-                  <div className="py-12 text-center text-slate-400 text-xs">
-                    <History className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    <p className="font-semibold text-slate-500">No past prescription history found.</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Previous treatment records will appear here.</p>
-                  </div>
-                ) : (
-                  filteredPastPrescriptions.map((rx) => {
-                    const isSelected = selectedReceipt?.id === rx.id;
-
-                    return (
-                      <div
-                        key={rx.id}
-                        onClick={() => setSelectedReceipt(isSelected ? null : rx)}
-                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer space-y-2.5 ${
-                          isSelected
-                            ? "bg-purple-50/70 border-purple-300 shadow-sm"
-                            : "bg-slate-50/70 hover:bg-slate-100/70 border-slate-200"
-                        }`}
-                      >
-                        {/* Receipt Top: Date, Receipt ID, Diagnosis Badge */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <Calendar className="w-3 h-3 text-purple-600" />
-                              <span className="text-xs font-bold text-slate-900">{rx.date}</span>
-                              <span className="text-[10px] font-mono text-slate-400">({rx.receiptNumber})</span>
-                            </div>
-                            <span className="text-[11px] text-slate-500 font-medium block mt-0.5">
-                              {rx.doctor} &bull; {rx.clinic}
-                            </span>
-                          </div>
-
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 uppercase tracking-wide shrink-0">
-                            {rx.diagnosis}
-                          </span>
-                        </div>
-
-                        {/* Prescribed Medicines List */}
-                        <div className="space-y-1.5 pt-2 border-t border-slate-200/60">
-                          {rx.medicines.map((med, mIdx) => (
-                            <div key={mIdx} className="flex justify-between items-center text-xs bg-white p-2 rounded-xl border border-slate-200/50">
-                              <div className="flex items-center gap-1.5">
-                                <Pill className="w-3 h-3 text-purple-600 shrink-0" />
-                                <span className="font-bold text-slate-800 text-[11px]">{med.name}</span>
-                              </div>
-                              <div className="text-right">
-                                <span className="text-[10px] text-slate-600 font-mono font-semibold block">{med.dosage}</span>
-                                <span className="text-[9px] text-slate-400 block">{med.frequency}</span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Doctor's Past Notes if present */}
-                        {rx.notes && (
-                          <p className="text-[10px] text-slate-600 italic bg-white/80 p-2 rounded-xl border border-slate-200/40">
-                            &ldquo;{rx.notes}&rdquo;
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
-            </div>
-
-            {/* Quick Practice Tip Box */}
-            <div className="pt-3 border-t border-slate-100">
-              <div className="p-3 bg-purple-50/60 border border-purple-100 rounded-2xl flex items-start gap-2.5">
-                <ShieldAlert className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
-                <p className="text-[11px] text-slate-600 leading-snug">
-                  <strong>Clinical Safety Note:</strong> Verify patient antibiotic sensitivity against previous responses prior to prescribing.
-                </p>
-              </div>
-            </div>
-
-          </div>
 
         </div>
 
