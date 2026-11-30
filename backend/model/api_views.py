@@ -167,6 +167,12 @@ def analyze_voice_consultation_api(request):
             manual_vitals=manual_vitals
         )
 
+        # Show only the supported conditions; the 41-disease result is kept under
+        # payload["other_conditions"] (hidden), and the model itself is unchanged.
+        if isinstance(analysis_result, dict) and isinstance(analysis_result.get("payload"), dict):
+            from clinical_formulary.voice_scope import apply_condition_scope
+            analysis_result["payload"] = apply_condition_scope(analysis_result["payload"])
+
         return JsonResponse(analysis_result, status=200)
 
     except Exception as e:

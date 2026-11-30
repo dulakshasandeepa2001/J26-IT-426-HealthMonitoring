@@ -166,7 +166,7 @@ export default function Login() {
           </div>
           <div className="max-w-md">
             <h2 className="text-4xl font-bold leading-tight tracking-tight">From conversation to a safe prescription.</h2>
-            <p className="mt-4 text-blue-100/90">Consultations analysed, medicines screened with six safety checks, and every decision kept with the doctor.</p>
+            <p className="mt-4 text-blue-100/90">Consultations analysed, medicines safety-checked before prescribing, and every decision kept with the doctor.</p>
             <div className="mt-8 grid grid-cols-3 gap-3">
               {[["6", "Safety checks"], ["5", "Care roles"], ["1", "Connected flow"]].map(([value, label]) => (
                 <div key={label} className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md">

@@ -187,7 +187,7 @@ From `frontend`, with the local Next server running (all backend HTTP mocked):
 ```powershell
 node node_modules/typescript/bin/tsc --noEmit --incremental false
 node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/analysisData.ts src/features/prescription-intelligence/AnalysisResult.tsx src/features/prescription-intelligence/Member1Report.tsx src/features/prescription-intelligence/PrescriptionWorkspace.tsx src/features/prescription-intelligence/DraftFlow.tsx
-node tests/six-condition-handoff.mjs
+node tests/condition-handoff.mjs
 node tests/member1-adapter.mjs
 node tests/component1-analysis.mjs
 node tests/prescription-drafts.mjs

@@ -145,7 +145,7 @@ export function Member1Report({
         </div>
       </div>
 
-      {/* Mapping notes from the analysis handoff (e.g. a condition outside the six supported). */}
+      {/* Mapping notes from the analysis handoff (e.g. a condition outside the supported conditions). */}
       {issues.length > 0 && (
         <ul aria-label="Analysis mapping notes" className="space-y-1 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-900">
           {issues.map((issue, index) => (

@@ -16,7 +16,7 @@ class ReferenceReviewTests(TestCase):
     def setUpTestData(cls):
         cls.doctor = User.objects.create_user(username='reference-review-doctor', role='doctor', is_approved=True)
         seed_catalogue(); seed_profiles()
-        call_command('seed_six_condition_knowledge', stdout=StringIO())
+        call_command('seed_screening_knowledge', stdout=StringIO())
 
     def setUp(self):
         self.client = APIClient(); self.client.force_login(self.doctor)

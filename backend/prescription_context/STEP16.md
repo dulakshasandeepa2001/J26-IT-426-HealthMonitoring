@@ -174,9 +174,9 @@ From `frontend`, with the local frontend running:
 node node_modules/typescript/bin/tsc --noEmit
 node tests/quick-review-data.mjs
 node tests/screening-reason-groups.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/doctor-review.mjs
-node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/quickReviewData.ts src/features/prescription-intelligence/QuickClinicalReview.tsx src/features/prescription-intelligence/clinicalScreeningApi.ts src/features/prescription-intelligence/screeningReasonGroups.ts src/features/prescription-intelligence/ClinicalScreeningResult.tsx src/features/prescription-intelligence/ScreeningNextActions.tsx src/features/prescription-intelligence/SixConditionDraftFlow.tsx
+node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/quickReviewData.ts src/features/prescription-intelligence/QuickClinicalReview.tsx src/features/prescription-intelligence/clinicalScreeningApi.ts src/features/prescription-intelligence/screeningReasonGroups.ts src/features/prescription-intelligence/ClinicalScreeningResult.tsx src/features/prescription-intelligence/ScreeningNextActions.tsx src/features/prescription-intelligence/ClinicalScreeningFlow.tsx
 ```
 
 Browser scripts intercept API calls into isolated in-memory SQLite. Fixture

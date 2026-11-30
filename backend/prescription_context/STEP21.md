@@ -79,7 +79,7 @@ From `frontend`, with its development server available:
 node tests/history-name-suggestions.mjs
 node tests/current-medicine-plans.mjs
 node tests/screening-reason-groups.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/doctor-review.mjs
 node node_modules/typescript/bin/tsc --noEmit
 ```
@@ -109,7 +109,7 @@ account, catalogue review or database configuration was changed during testing.
   display-only name/strength hints.
 - `frontend/.../CurrentMedicinePlans.tsx`, `medicinePlanDrafts.ts`,
   `prescriptionApi.ts`: separate visit-specific management proposals.
-- `frontend/.../PrescriptionWorkspace.tsx`, `SixConditionDraftFlow.tsx`:
+- `frontend/.../PrescriptionWorkspace.tsx`, `ClinicalScreeningFlow.tsx`:
   retained same-visit clinical values with fresh history binding and confirmation.
 - `frontend/.../ScreeningNextActions.tsx`, `screeningReasonGroups.ts`:
   distinguish unresolved names, actual exclusions and incomplete coverage.

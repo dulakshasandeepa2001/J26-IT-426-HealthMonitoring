@@ -61,7 +61,7 @@ From `frontend`:
 
 ```powershell
 node tests/preview-csrf.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/doctor-review.mjs
 node node_modules/typescript/bin/tsc --noEmit
 ```

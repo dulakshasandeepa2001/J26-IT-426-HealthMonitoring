@@ -51,7 +51,7 @@ export function Platform() {
     {
       icon: ShieldCheck, tint: "from-indigo-500 to-indigo-700", title: "Explainable prescription intelligence",
       text: "Medicines for the confirmed diagnosis are ranked and screened against the patient's allergies, age, weight, conditions and current medicines.",
-      points: ["Calculated, weight-based doses", "Six safety checks with reasons", "Doctor approves every prescription"],
+      points: ["Calculated, weight-based doses", "Safety checks with reasons", "Doctor approves every prescription"],
     },
     {
       icon: Radar, tint: "from-sky-500 to-blue-600", title: "Outbreak & exposure awareness",
@@ -95,7 +95,7 @@ export function Workflow() {
     { icon: Users, title: "Patient joins the queue", text: "Booked online; the doctor sees them in the live consultation queue." },
     { icon: Mic, title: "Consultation is analysed", text: "Speech becomes structured symptoms, allergies and medicines." },
     { icon: ClipboardCheck, title: "Doctor confirms", text: "Allergies, medicines, weight and conditions reviewed; diagnosis confirmed." },
-    { icon: Layers, title: "Medicines are screened", text: "Candidates ranked, each with a calculated dose and six checks." },
+    { icon: Layers, title: "Medicines are screened", text: "Candidates ranked, each with a calculated dose and safety checks." },
     { icon: FileCheck2, title: "Prescription approved", text: "The doctor edits, overrides with a reason if needed, and approves." },
   ];
   return (
@@ -142,7 +142,7 @@ export function Safety() {
       <div className="pointer-events-none absolute -right-32 -top-20 h-[420px] w-[420px] rounded-full bg-sky-400/25 blur-[130px] dark:bg-blue-600/20" aria-hidden="true" />
       <div className={`relative ${container} grid gap-12 lg:grid-cols-12 lg:gap-14`}>
         <div className="lg:col-span-5">
-          <SectionHeading eyebrow="Safety first" title="Six checks before any medicine reaches the pad" onBrand>
+          <SectionHeading eyebrow="Safety first" title="Every medicine is safety-checked before it reaches the pad" onBrand>
             Every candidate medicine is screened against the patient&apos;s reviewed record for this visit, and blocked medicines are shown separately with the reason.
           </SectionHeading>
           <ul className="mt-9 space-y-5">

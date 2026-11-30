@@ -168,5 +168,5 @@ class ExactOrsTests(TestCase):
             self.assertFalse(freshness(row, self.fixture.doctor)['is_current'])
         user = type(self.fixture.doctor)
         user.objects.filter(pk=self.fixture.doctor.pk).update(is_approved=False)
-        response = self.client.get(f'/api/prescription/six-condition-drafts/{row.pk}/')
+        response = self.client.get(f'/api/prescription/screening-drafts/{row.pk}/')
         self.assertEqual(response.status_code, 403)

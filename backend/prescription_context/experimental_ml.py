@@ -48,7 +48,7 @@ def frozen_options():
         )} for name in ('all_mapped_unique', 'novel_mapped_unique')},
         'coverage_limits': [
             'Frozen fictional fixtures only; the selected encounter supplies access scope, not patient features.',
-            'Six condition mappings, five reference products and one unresolved ORS identity. Unmapped/unsupported pairs abstain.',
+            'Supported-condition mappings, five reference products and one unresolved ORS identity. Unmapped/unsupported pairs abstain.',
             'Each purpose/role group has one candidate; meaningful within-group ranking is unavailable.',
             'Small rule-derived experiment: held-out agreement is not clinical accuracy or independent clinical validation.',
             'Deterministic findings are frozen research simulations; catalogue/rule review gates are not evaluated or cleared.',

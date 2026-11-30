@@ -24,7 +24,7 @@ class PatientScreeningTests(TestCase):
         cls.other = User.objects.create_user(username='screen-other', role='doctor', is_approved=True)
         cls.patient = User.objects.create_user(username='screen-patient', role='patient', is_approved=True, birthday='1990-01-01')
         seed_catalogue(); seed_profiles()
-        call_command('seed_six_condition_knowledge', stdout=StringIO())
+        call_command('seed_screening_knowledge', stdout=StringIO())
         # Actual review endpoints under a test-only doctor session; no live review is written.
         client = APIClient(); client.force_login(cls.doctor)
         for obj, path in [(row, f'/api/prescription/medicines/{row.pk}/review/') for row in MedicineEntry.objects.all()] + [(row, f'/api/prescription/safety-profiles/{row.pk}/review/') for row in SafetyProfile.objects.all()]:
@@ -478,7 +478,7 @@ class PatientScreeningTests(TestCase):
         changed = deepcopy(request); changed['clinical']['onset_hours'] = '18'
         self.assertEqual(self.client.post(self.path(visit, 'drafts'), changed, format='json').status_code, 409)
         self.patient.birthday = '1985-01-01'; self.patient.save(update_fields=['birthday'])
-        current = self.client.get('/api/prescription/six-condition-drafts/').json()[0]
+        current = self.client.get('/api/prescription/screening-drafts/').json()[0]
         self.assertFalse(current['current_state']['is_current'])
 
     def test_preview_has_no_database_writes_training_or_publication(self):
@@ -495,14 +495,14 @@ class PatientScreeningTests(TestCase):
         self.assertEqual(strict.post(self.path(visit, 'preview'), body, format='json').status_code, 403)
         self.client.force_login(self.other)
         self.assertEqual(self.preview(visit, body).status_code, 404)
-        self.assertEqual(self.client.get('/api/prescription/six-condition-drafts/').json(), [])
-        self.assertEqual(self.client.get('/api/prescription/six-condition-drafts/' + saved.data['id'] + '/').status_code, 404)
+        self.assertEqual(self.client.get('/api/prescription/screening-drafts/').json(), [])
+        self.assertEqual(self.client.get('/api/prescription/screening-drafts/' + saved.data['id'] + '/').status_code, 404)
         self.client.force_login(self.patient)
         self.assertEqual(self.client.get(self.path(visit, 'inputs')).status_code, 403)
 
     def test_addition_seed_is_idempotent_and_preserves_legacy_reviews_and_frozen_model(self):
         before = (list(MedicineEntry.objects.order_by('pk').values()), list(SafetyProfile.objects.order_by('pk').values()), engine_digest(), ConditionKnowledgeReview.objects.count())
-        call_command('seed_six_condition_knowledge', stdout=StringIO())
+        call_command('seed_screening_knowledge', stdout=StringIO())
         after = (list(MedicineEntry.objects.order_by('pk').values()), list(SafetyProfile.objects.order_by('pk').values()), engine_digest(), ConditionKnowledgeReview.objects.count())
         self.assertEqual(before, after)
         self.assertEqual(ConditionKnowledge.objects.count(), 14)

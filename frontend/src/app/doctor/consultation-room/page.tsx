@@ -80,6 +80,8 @@ interface VoiceDiagnosis {
   confidence?: number;
   icd_10_code?: string | null;
   severity_level?: string;
+  /** Findings heard in the consultation that support this condition (supported-condition scope). */
+  evidence?: string[];
 }
 interface VoiceAnalysis {
   primary_diagnosis?: VoiceDiagnosis;
@@ -90,6 +92,12 @@ interface VoiceAnalysis {
   clinical_dialogue_turns?: { speaker: string; text: string }[];
   extracted_clinical_notes?: { patient_reported_allergies?: string[] };
   recommended_precautions?: string[];
+  // Results are limited to the supported conditions (backend clinical_formulary/voice_scope.py).
+  condition_scope?: {
+    findings: string[];
+    outside_scope_alert: { message: string; serious: boolean } | null;
+    note: string;
+  };
 }
 
 // Minimal Web Speech API shape (not in TypeScript's DOM types).
@@ -1808,7 +1816,7 @@ export default function ConsultationRoom() {
                   <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-purple-100">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-extrabold uppercase tracking-widest text-purple-600 bg-purple-100/80 px-2.5 py-0.5 rounded-full">
-                        Potential Clinical Conditions
+                        Supported conditions
                       </span>
                       <span className="text-[11px] font-bold text-slate-500">
                         (Select 1 to Confirm &amp; Proceed)
@@ -1824,6 +1832,18 @@ export default function ConsultationRoom() {
                       </span>
                     )}
                   </div>
+
+                  {/* Symptoms also fit a condition outside the supported conditions (the hidden one is not named). */}
+                  {aiAnalysis.condition_scope?.outside_scope_alert && (
+                    <div role="alert" className={`flex items-start gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold ${
+                      aiAnalysis.condition_scope.outside_scope_alert.serious
+                        ? "border-rose-200 bg-rose-50 text-rose-800"
+                        : "border-amber-200 bg-amber-50 text-amber-900"
+                    }`}>
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{aiAnalysis.condition_scope.outside_scope_alert.message}</span>
+                    </div>
+                  )}
 
                   {/* Candidate Cards Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1846,14 +1866,17 @@ export default function ConsultationRoom() {
                           }`}>
                             AI Top Match
                           </span>
-                          <span className="text-xs font-black">
-                            {Math.round((aiAnalysis.primary_diagnosis.confidence || 0) * 100)}%
+                          <span className="text-xs font-black" title="How well the heard findings match this condition (not a probability)">
+                            {Math.round((aiAnalysis.primary_diagnosis.confidence || 0) * 100)}% match
                           </span>
                         </div>
                         <p className="font-extrabold text-sm mt-1.5 leading-snug">{aiAnalysis.primary_diagnosis.condition_label}</p>
                         <span className="text-[10px] opacity-80 block mt-1">
                           ICD-10: {aiAnalysis.primary_diagnosis.icd_10_code || "R69"} &bull; {aiAnalysis.primary_diagnosis.severity_level || "Standard"}
                         </span>
+                        {!!aiAnalysis.primary_diagnosis.evidence?.length && (
+                          <span className="text-[10px] opacity-90 block mt-1">Heard: {aiAnalysis.primary_diagnosis.evidence.join(", ")}</span>
+                        )}
                       </button>
                     )}
 
@@ -1877,14 +1900,17 @@ export default function ConsultationRoom() {
                           }`}>
                             Alternative #{idx + 1}
                           </span>
-                          <span className="text-xs font-black">
-                            {Math.round((diff.confidence || 0) * 100)}%
+                          <span className="text-xs font-black" title="How well the heard findings match this condition (not a probability)">
+                            {Math.round((diff.confidence || 0) * 100)}% match
                           </span>
                         </div>
                         <p className="font-extrabold text-sm mt-1.5 leading-snug">{diff.condition_label}</p>
                         <span className="text-[10px] opacity-80 block mt-1">
                           ICD-10: {diff.icd_10_code || "R69"}
                         </span>
+                        {!!diff.evidence?.length && (
+                          <span className="text-[10px] opacity-90 block mt-1">Heard: {diff.evidence.join(", ")}</span>
+                        )}
                       </button>
                     ))}
                   </div>

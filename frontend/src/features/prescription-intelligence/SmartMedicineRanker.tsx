@@ -311,7 +311,7 @@ export function SmartMedicineRanker({ consultationId, padMedicineNames, disabled
       {loading && !data && <p className="mt-4 text-xs font-semibold text-purple-700">Screening medicines…</p>}
       {data?.status === "unsupported" && (
         <p role="status" className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
-          &quot;{data.diagnosis.label}&quot; is outside the six supported conditions, so there is no ranked list. Add medicines manually on the prescription pad.
+          &quot;{data.diagnosis.label}&quot; is outside the supported conditions, so there is no ranked list. Add medicines manually on the prescription pad.
         </p>
       )}
 

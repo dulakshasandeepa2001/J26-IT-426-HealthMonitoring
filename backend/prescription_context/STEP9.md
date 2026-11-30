@@ -119,7 +119,7 @@ No update/delete/approval/publication API was added.
   version-aware review gates and private routes.
 - `medicine_knowledge/migrations/0003_patient_screening_drafts.py`: one new table;
   no accounts, clinical history or legacy draft schema changes.
-- `medicine_knowledge/management/commands/seed_six_condition_knowledge.py`:
+- `medicine_knowledge/management/commands/seed_screening_knowledge.py`:
   idempotent import; never creates doctor reviews.
 - `medicine_knowledge/test_patient_screening.py`: 18 focused integration checks.
 - Frontend `medicineApi.ts`, `AdditionalMedicineScopes.tsx`: nullable RxNorm/NDC
@@ -134,7 +134,7 @@ From the repository root, enter `backend`, then use the existing virtualenv:
 Set-Location backend
 ..\.venv\Scripts\python.exe manage.py migrate medicine_knowledge 0003_patient_screening_drafts --plan
 ..\.venv\Scripts\python.exe manage.py migrate medicine_knowledge 0003_patient_screening_drafts --noinput
-..\.venv\Scripts\python.exe manage.py seed_six_condition_knowledge
+..\.venv\Scripts\python.exe manage.py seed_screening_knowledge
 ..\.venv\Scripts\python.exe manage.py test prescription_context medicine_knowledge prescription_drafts --settings=medicare_project.test_settings --noinput
 ..\.venv\Scripts\python.exe manage.py makemigrations medicine_knowledge --check --dry-run --settings=medicare_project.test_settings
 ..\.venv\Scripts\python.exe -m prescription_research.expansion.comparison validate

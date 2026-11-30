@@ -7,7 +7,7 @@ import { usePrescription, type SelectedDiagnosis } from "./usePrescription";
 import { EncounterSelector } from "./EncounterSelector";
 import { PatientContextForm, type PatientHistoryEditorHandle } from "./PatientContextForm";
 import { AnalysisResult } from "./AnalysisResult";
-import { SixConditionDraftFlow } from "./SixConditionDraftFlow";
+import { ClinicalScreeningFlow } from "./ClinicalScreeningFlow";
 import { DoctorPrescriptionPad, usePrescriptionPadState } from "./DoctorPrescriptionPad";
 import { SmartMedicineRanker } from "./SmartMedicineRanker";
 import { controlStyle, PageFrame, Section } from "./PageFrame";
@@ -331,7 +331,7 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
 
             {/* ── View 2: Algorithmic Screening Engine (Rule Inspector) ── */}
             {viewMode === "screening" && (
-              <SixConditionDraftFlow key={screeningKey} rx={rx} onReviewHistory={reviewHistory} clinicalHost={clinicalHost} />
+              <ClinicalScreeningFlow key={screeningKey} rx={rx} onReviewHistory={reviewHistory} clinicalHost={clinicalHost} />
             )}
           </>
         )}

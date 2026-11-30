@@ -122,7 +122,7 @@ def rank_medicines_for_patient(condition, age=None, severity="moderate", allergi
     if not cond_data:
         return {
             "status": "unsupported",
-            "message": f"'{condition}' is outside the six supported conditions. No medicines were ranked.",
+            "message": f"'{condition}' is outside the supported conditions. No medicines were ranked.",
             "condition": condition,
             "condition_code": None,
             "total_ranked": 0,

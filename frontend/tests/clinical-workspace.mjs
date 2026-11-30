@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 
 const origin = process.env.MEDITRACK_TEST_URL || 'http://127.0.0.1:3000';
-const child = spawn(fileURLToPath(new URL('../../.venv/Scripts/python.exe', import.meta.url)), ['-u', fileURLToPath(new URL('./six_condition_api_bridge.py', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe'] });
+const child = spawn(fileURLToPath(new URL('../../.venv/Scripts/python.exe', import.meta.url)), ['-u', fileURLToPath(new URL('./clinical_api_bridge.py', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe'] });
 const queue = [];
 let firstResolve, firstReject, stderr = '';
 const first = new Promise((resolve, reject) => { firstResolve = resolve; firstReject = reject; });
@@ -104,7 +104,7 @@ async function quickAssess(row) {
   assert.equal(await clinical().getByRole('button', { name: 'Edit all clinical details', exact: true }).count(), 1, 'Quick path did not open the full form');
 }
 async function acknowledge() { await section().getByLabel('I reviewed this screening, exclusions and unresolved alternatives. Save this assessment to continue.', { exact: true }).check(); }
-const artifacts = join(tmpdir(), 'meditrack-six-condition-workspace');
+const artifacts = join(tmpdir(), 'meditrack-clinical-workspace');
 try {
   await page.goto(origin + '/doctor/prescription-workspace');
   await visible(page.getByLabel('Assigned registered patient', { exact: true }));

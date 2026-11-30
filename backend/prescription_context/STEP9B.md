@@ -69,12 +69,12 @@ work after this candidate-screening stage.
   preference helpers. No clinical eligibility or dose rules run here.
 - `frontend/src/features/prescription-intelligence/QuickClinicalReview.tsx`:
   summary, missing questions, full correction editor and explicit confirmation.
-- `frontend/src/features/prescription-intelligence/SixConditionDraftFlow.tsx`:
+- `frontend/src/features/prescription-intelligence/ClinicalScreeningFlow.tsx`:
   loads source/coverage, prepares proposals and invalidates review on edits.
 - `frontend/src/features/prescription-intelligence/PrescriptionWorkspace.tsx`:
   adds a history anchor for the summary's correction link.
 - `frontend/tests/quick-review-data.mjs`: exercises the actual TypeScript helpers.
-- `frontend/tests/six-condition-workspace.mjs`: exercises quick review and full
+- `frontend/tests/clinical-workspace.mjs`: exercises quick review and full
   corrections through the real six-condition APIs in disposable test storage.
 
 ## Verification and commands
@@ -93,7 +93,7 @@ node tests/quick-review-data.mjs
 node tests/prescription-drafts.mjs
 node tests/prescription-encounters.mjs
 node node_modules/typescript/bin/tsc --noEmit
-node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/clinicalScreeningApi.ts src/features/prescription-intelligence/quickReviewData.ts src/features/prescription-intelligence/QuickClinicalReview.tsx src/features/prescription-intelligence/SixConditionDraftFlow.tsx src/features/prescription-intelligence/PrescriptionWorkspace.tsx
+node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/clinicalScreeningApi.ts src/features/prescription-intelligence/quickReviewData.ts src/features/prescription-intelligence/QuickClinicalReview.tsx src/features/prescription-intelligence/ClinicalScreeningFlow.tsx src/features/prescription-intelligence/PrescriptionWorkspace.tsx
 ```
 
 Actual results: **180 backend tests passed**. Helper checks, TypeScript and

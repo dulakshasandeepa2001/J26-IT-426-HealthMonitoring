@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { chromium } from 'playwright';
 
 const origin = process.env.MEDITRACK_TEST_URL || 'http://localhost:3000';
-const child = spawn(fileURLToPath(new URL('../../.venv/Scripts/python.exe', import.meta.url)), ['-u', fileURLToPath(new URL('./six_condition_api_bridge.py', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe'] });
+const child = spawn(fileURLToPath(new URL('../../.venv/Scripts/python.exe', import.meta.url)), ['-u', fileURLToPath(new URL('./clinical_api_bridge.py', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe'] });
 const queue = []; let readyResolve, readyReject, stderr = '';
 const ready = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
 child.stderr.on('data', (data) => { stderr += data; });

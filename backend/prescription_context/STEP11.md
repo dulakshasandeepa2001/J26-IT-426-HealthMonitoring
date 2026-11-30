@@ -55,7 +55,7 @@ review change or prescription-publication change is needed for this UI handoff.
 node node_modules/typescript/bin/tsc --noEmit
 node tests/prescription-encounters.mjs
 node tests/member1-adapter.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 ```
 
 The browser fixtures intercept backend requests. They cover exact handoff,

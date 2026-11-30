@@ -134,7 +134,7 @@ def prepare(visit, actor, data):
     if condition == 'manual':
         condition = diagnosis.condition_label.casefold().replace(' ', '_')
     if condition not in HANDOFF_CONDITIONS:
-        raise ValidationError('Confirm a supported canonical six-condition diagnosis; differential diagnoses do not select medicines.')
+        raise ValidationError('Confirm a supported canonical supported diagnosis; differential diagnoses do not select medicines.')
     context = snapshot['context']
     if not context or parse_datetime(context['updated_at']) != parse_datetime(data['expected_context_updated_at']):
         raise ScreeningConflict('Patient context is missing or changed. Review/save the current history for this visit.')

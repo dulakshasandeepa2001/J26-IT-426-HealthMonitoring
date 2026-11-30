@@ -47,9 +47,9 @@ approval required another manual Open approved prescription action.
 - `frontend/tests/doctor-review.mjs`: short-reason/unchecked-review guards,
   editable controls, saved edits, approval retry, automatic opening, doctor stamp,
   approved-only A6 print, rejection and superseded/revoked access.
-- `frontend/tests/six-condition-workspace.mjs`: automatic opening after the
+- `frontend/tests/clinical-workspace.mjs`: automatic opening after the
   selected-pair path; the printed selection excludes duplicate paracetamol.
-- `frontend/tests/six_condition_api_bridge.py`: an explicit fictional-doctor
+- `frontend/tests/clinical_api_bridge.py`: an explicit fictional-doctor
   profile fixture for verifying stamp values, entirely within in-memory SQLite.
 
 ## Verification
@@ -60,7 +60,7 @@ With the frontend development server running, from `frontend`:
 node node_modules/typescript/bin/tsc --noEmit
 node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/DoctorReviewFlow.tsx src/features/prescription-intelligence/PrescriptionSlip.tsx
 node tests/doctor-review.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 ```
 
 The browser tests intercept API calls and use disposable in-memory Django

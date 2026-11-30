@@ -18,7 +18,7 @@ import { fetchScreeningDrafts, fetchScreeningInputs, previewScreening, saveScree
 import { ClinicalDraftResult, ClinicalScreeningResult } from "./ClinicalScreeningResult";
 import { DoctorReviewFlow } from "./DoctorReviewFlow";
 
-export function SixConditionDraftFlow({ rx, onReviewHistory, clinicalHost }: { rx: ReturnType<typeof usePrescription>; onReviewHistory?: () => void; clinicalHost: HTMLDivElement | null }) {
+export function ClinicalScreeningFlow({ rx, onReviewHistory, clinicalHost }: { rx: ReturnType<typeof usePrescription>; onReviewHistory?: () => void; clinicalHost: HTMLDivElement | null }) {
   const visit = rx.activeConsultation, context = rx.activePatientContext;
   const diagnosis = rx.diagnoses.find((row) => row.consultation === visit?.id);
   const condition = diagnosis ? screeningCondition(diagnosis.condition_code, diagnosis.condition_label) : null;
@@ -195,7 +195,7 @@ export function SixConditionDraftFlow({ rx, onReviewHistory, clinicalHost }: { r
         <ul className="space-y-1 text-xs text-amber-900">
           {!visit && <li>Select a patient and saved visit first.</li>}
           {visit && !diagnosis && <li>Confirm this visit diagnosis first.</li>}
-          {diagnosis && !condition && <li>This diagnosis has no supported six-condition screening pathway.</li>}
+          {diagnosis && !condition && <li>This diagnosis has no supported screening pathway.</li>}
           {visit && !historyReviewed && <li>Review/save allergies and current medicines for this visit first.</li>}
           {metadata && !bindingCurrent && <li>Patient history or diagnosis changed. <button type="button" className="font-bold underline" onClick={reloadWorkspace}>Refresh Workspace</button> and verify this visit again.</li>}
         </ul>

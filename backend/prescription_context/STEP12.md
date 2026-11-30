@@ -68,7 +68,7 @@ configuration is changed by this step.
 node tests/history-prefill.mjs
 node tests/prescription-encounters.mjs
 node tests/member1-adapter.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/medicine-knowledge.mjs
 node tests/admin-assignments.mjs
 node tests/component1-analysis.mjs

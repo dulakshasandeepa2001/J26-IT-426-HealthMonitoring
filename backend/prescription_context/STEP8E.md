@@ -139,7 +139,7 @@ tests mock every backend call and load synthetic artifacts via the local Python:
 
 ```powershell
 node tests/experimental-ml.mjs
-node tests/six-condition-handoff.mjs
+node tests/condition-handoff.mjs
 node tests/prescription-drafts.mjs
 node node_modules/typescript/bin/tsc --noEmit
 node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/ExperimentalMLPanel.tsx src/features/prescription-intelligence/experimentalMLApi.ts src/features/prescription-intelligence/PrescriptionWorkspace.tsx

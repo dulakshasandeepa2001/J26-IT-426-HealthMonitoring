@@ -90,7 +90,7 @@ From `frontend`, with the frontend development server running:
 node tests/medicine-selection.mjs
 node tests/preview-csrf.mjs
 node tests/doctor-review.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node node_modules/typescript/bin/tsc --noEmit
 node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/medicineSelection.ts src/features/prescription-intelligence/DoctorReviewFlow.tsx src/features/prescription-intelligence/clinicalScreeningApi.ts src/features/prescription-intelligence/reviewApi.ts src/lib/api.ts
 ```
@@ -115,7 +115,7 @@ reported PostgreSQL connected. The frontend remained available on port 3000.
   `clinicalScreeningApi.ts`, `reviewApi.ts`, `src/lib/api.ts`.
 - Backend: `prescription_review/views.py`, `profile_workflow.py`, `tests.py`.
 - Verification: `medicine-selection.mjs`, `preview-csrf.mjs`,
-  `doctor-review.mjs`, `six-condition-workspace.mjs`.
+  `doctor-review.mjs`, `clinical-workspace.mjs`.
 
 Existing screening, safety-review and model implementation hashes are unchanged;
 there is no need to invent or repeat reviews simply because of this UI update.

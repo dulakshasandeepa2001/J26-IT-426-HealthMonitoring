@@ -45,7 +45,7 @@ export function ClinicalScreeningResult({ result }: { result: ScreeningResult })
   const shared = sharedAssessmentReasons(result), sharedLinks = new Map(shared.map((row, index) => [row.key, `${prefix}-shared-${index}`]));
   const available = result.candidates.filter((row) => row.status === "candidate_for_clinician_review" && row.regimen);
   const excluded = result.candidates.filter((row) => !available.includes(row));
-  return <div className="space-y-4" role="region" aria-label="Six-condition screening result">
+  return <div className="space-y-4" role="region" aria-label="Clinical screening result">
     <p className="text-sm font-bold">{conditionNames[result.condition]} · Candidate screening</p>
     <p className="text-xs text-slate-600">Screening assessment for clinician review. Candidates are unranked; this is not an approved prescription.</p>
     {result.input_trace && <details className="rounded-xl border border-slate-200 p-3 text-xs"><summary className="cursor-pointer font-bold">Assessment inputs used</summary>

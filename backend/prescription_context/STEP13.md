@@ -71,7 +71,7 @@ approve the prescription. That page has no manual consultation-creation form.
 
 ## Files
 
-- `frontend/src/features/prescription-intelligence/SixConditionDraftFlow.tsx`
+- `frontend/src/features/prescription-intelligence/ClinicalScreeningFlow.tsx`
 - `frontend/src/features/prescription-intelligence/DoctorReviewFlow.tsx`
 - `frontend/src/features/prescription-intelligence/ClinicalScreeningResult.tsx`
 - `frontend/src/features/prescription-intelligence/PrescriptionWorkspace.tsx`
@@ -85,7 +85,7 @@ approve the prescription. That page has no manual consultation-creation form.
 ```powershell
 node node_modules/typescript/bin/tsc --noEmit
 node tests/doctor-review.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/experimental-ml.mjs
 node tests/prescription-encounters.mjs
 ```

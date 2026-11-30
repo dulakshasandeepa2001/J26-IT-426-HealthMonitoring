@@ -109,7 +109,7 @@ $env:MEDITRACK_TEST_URL = 'http://localhost:3000'
 node node_modules/typescript/bin/tsc --noEmit
 node tests/ors-workflow.mjs
 node tests/doctor-review.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/medicine-selection.mjs
 node tests/preview-csrf.mjs
 ```

@@ -1,4 +1,4 @@
-"""Load, validate and query the six-condition formulary.
+"""Load, validate and query the clinical formulary.
 
 The formulary is a versioned JSON file, not database rows, so every change is
 reviewed in version control. It is validated on load: a malformed file raises
@@ -17,7 +17,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-DATA_PATH = Path(__file__).resolve().parent / 'data' / 'six_condition_formulary.json'
+DATA_PATH = Path(__file__).resolve().parent / 'data' / 'formulary.json'
 CONDITIONS = ('influenza', 'chickenpox', 'measles', 'mumps', 'viral_conjunctivitis', 'viral_gastroenteritis')
 ROUTES = {'oral', 'topical', 'inhalation', 'nasal', 'ophthalmic'}
 DOSE_TYPES = {'fixed', 'per_kg', 'instruction'}

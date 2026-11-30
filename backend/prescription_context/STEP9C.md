@@ -81,7 +81,7 @@ After the code update, refresh imported scope rule bindings using this command
 from `backend` (this updates knowledge versions, not patient records):
 
 ```powershell
-..\.venv\Scripts\python.exe manage.py seed_six_condition_knowledge
+..\.venv\Scripts\python.exe manage.py seed_screening_knowledge
 ```
 
 Then review the applicable current safety rules in Medicine Knowledge. Reference
@@ -109,12 +109,12 @@ Frontend under `src/features/prescription-intelligence/`:
 - `HistoryIdentityPolicy.tsx`, `SafetyRuleReview.tsx`,
   `AdditionalMedicineScopes.tsx`, `draftApi.ts`, `medicineApi.ts`: inspect the
   policy and sources when reviewing current rule versions.
-- `SixConditionDraftFlow.tsx`: actionable history links and remaining-block
+- `ClinicalScreeningFlow.tsx`: actionable history links and remaining-block
   explanations beside preview results.
 
 Verification files: `backend/prescription_context/test_history_identity.py`,
 `test_patient_context.py`, `backend/medicine_knowledge/test_patient_screening.py`,
-`frontend/tests/six-condition-workspace.mjs`, and `prescription-encounters.mjs`.
+`frontend/tests/clinical-workspace.mjs`, and `prescription-encounters.mjs`.
 
 ## Exact verification commands
 
@@ -128,11 +128,11 @@ From `backend`:
 From `frontend`, with the local Next server running:
 
 ```powershell
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/prescription-encounters.mjs
 node tests/quick-review-data.mjs
 node node_modules/typescript/bin/tsc --noEmit
-node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/PatientContextForm.tsx src/features/prescription-intelligence/HistoryIdentityEditor.tsx src/features/prescription-intelligence/HistoryIdentityPolicy.tsx src/features/prescription-intelligence/prescriptionApi.ts src/features/prescription-intelligence/SixConditionDraftFlow.tsx src/features/prescription-intelligence/SafetyRuleReview.tsx src/features/prescription-intelligence/AdditionalMedicineScopes.tsx src/features/prescription-intelligence/draftApi.ts src/features/prescription-intelligence/medicineApi.ts
+node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/PatientContextForm.tsx src/features/prescription-intelligence/HistoryIdentityEditor.tsx src/features/prescription-intelligence/HistoryIdentityPolicy.tsx src/features/prescription-intelligence/prescriptionApi.ts src/features/prescription-intelligence/ClinicalScreeningFlow.tsx src/features/prescription-intelligence/SafetyRuleReview.tsx src/features/prescription-intelligence/AdditionalMedicineScopes.tsx src/features/prescription-intelligence/draftApi.ts src/features/prescription-intelligence/medicineApi.ts
 ```
 
 The backend and browser integration tests use fictional contexts in in-memory

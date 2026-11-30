@@ -105,7 +105,7 @@ decision shortcuts by the client. No patient-facing API/publication was added.
   and its private API routes; existing database configuration is retained.
 - Frontend `reviewApi.ts`, `DoctorReviewFlow.tsx`, `DoctorDecisionHistory.tsx`,
   `PrescriptionSlip.tsx`: typed API, doctor actions, history and A6 printing.
-- `SixConditionDraftFlow.tsx`: connects the saved screening draft to the doctor
+- `ClinicalScreeningFlow.tsx`: connects the saved screening draft to the doctor
   stage and blocks decisions while clinical edits await a new saved draft.
 - `DraftRecords.tsx` and the existing approval-history page: link to actual
   recorded doctor decisions instead of placeholder approval messages.
@@ -152,9 +152,9 @@ Frontend checks, with the local Next server running:
 
 ```powershell
 node tests/doctor-review.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node node_modules/typescript/bin/tsc --noEmit
-node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/DoctorReviewFlow.tsx src/features/prescription-intelligence/reviewApi.ts src/features/prescription-intelligence/PrescriptionSlip.tsx src/features/prescription-intelligence/DoctorDecisionHistory.tsx src/features/prescription-intelligence/SixConditionDraftFlow.tsx src/features/prescription-intelligence/DraftRecords.tsx src/features/prescription-intelligence/usePrescription.ts 'src/app/doctor/prescription-slip/[decisionId]/page.tsx' src/app/doctor/validation-approval-history/page.tsx
+node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/DoctorReviewFlow.tsx src/features/prescription-intelligence/reviewApi.ts src/features/prescription-intelligence/PrescriptionSlip.tsx src/features/prescription-intelligence/DoctorDecisionHistory.tsx src/features/prescription-intelligence/ClinicalScreeningFlow.tsx src/features/prescription-intelligence/DraftRecords.tsx src/features/prescription-intelligence/usePrescription.ts 'src/app/doctor/prescription-slip/[decisionId]/page.tsx' src/app/doctor/validation-approval-history/page.tsx
 ```
 
 The browser suite uses real Django APIs against disposable in-memory SQLite and

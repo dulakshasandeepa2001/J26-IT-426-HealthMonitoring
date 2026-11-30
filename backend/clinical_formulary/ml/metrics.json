@@ -1,0 +1,121 @@
+{
+  "best_model": "XGBoost",
+  "rows": 3240,
+  "features": [
+    "fever",
+    "cough",
+    "body_aches",
+    "headache",
+    "chills",
+    "fatigue",
+    "sore_throat",
+    "runny_nose",
+    "rash",
+    "blisters",
+    "itching",
+    "rash_from_face",
+    "mouth_spots",
+    "jaw_swelling",
+    "pain_chewing",
+    "swollen_glands",
+    "red_eyes",
+    "watery_eyes",
+    "eye_itch",
+    "gritty_eyes",
+    "eye_discharge",
+    "diarrhoea",
+    "vomiting",
+    "nausea",
+    "abdominal_pain",
+    "dehydration"
+  ],
+  "test_rows": 648,
+  "test_rows_also_in_training": 375,
+  "models": {
+    "Random Forest": {
+      "accuracy": 95.06,
+      "precision": 95.05,
+      "recall": 95.06,
+      "f1": 95.04,
+      "real_kaggle_rows_accuracy": 100.0,
+      "cv5_f1_mean": 95.31,
+      "cv5_f1_std": 0.71,
+      "train_seconds": 1.002,
+      "latency_seconds": 0.0534
+    },
+    "XGBoost": {
+      "accuracy": 95.68,
+      "precision": 95.7,
+      "recall": 95.68,
+      "f1": 95.68,
+      "real_kaggle_rows_accuracy": 100.0,
+      "cv5_f1_mean": 95.55,
+      "cv5_f1_std": 0.72,
+      "train_seconds": 1.078,
+      "latency_seconds": 0.0258
+    },
+    "MLP (Deep Neural Net)": {
+      "accuracy": 95.37,
+      "precision": 95.37,
+      "recall": 95.37,
+      "f1": 95.36,
+      "real_kaggle_rows_accuracy": 100.0,
+      "cv5_f1_mean": 95.49,
+      "cv5_f1_std": 1.14,
+      "train_seconds": 5.56,
+      "latency_seconds": 0.0033
+    }
+  },
+  "best_model_per_class": {
+    "chickenpox": {
+      "precision": 0.9672131147540983,
+      "recall": 0.9516129032258065,
+      "f1-score": 0.959349593495935,
+      "support": 124.0
+    },
+    "influenza": {
+      "precision": 0.9583333333333334,
+      "recall": 0.92,
+      "f1-score": 0.9387755102040817,
+      "support": 100.0
+    },
+    "measles": {
+      "precision": 0.9313725490196079,
+      "recall": 0.95,
+      "f1-score": 0.9405940594059405,
+      "support": 100.0
+    },
+    "mumps": {
+      "precision": 0.9215686274509803,
+      "recall": 0.94,
+      "f1-score": 0.9306930693069307,
+      "support": 100.0
+    },
+    "viral_conjunctivitis": {
+      "precision": 0.9702970297029703,
+      "recall": 0.98,
+      "f1-score": 0.9751243781094527,
+      "support": 100.0
+    },
+    "viral_gastroenteritis": {
+      "precision": 0.984,
+      "recall": 0.9919354838709677,
+      "f1-score": 0.9879518072289156,
+      "support": 124.0
+    },
+    "accuracy": 0.9567901234567902,
+    "macro avg": {
+      "precision": 0.9554641090434984,
+      "recall": 0.9555913978494623,
+      "f1-score": 0.955414736291876,
+      "support": 648.0
+    },
+    "weighted avg": {
+      "precision": 0.956956142253391,
+      "recall": 0.9567901234567902,
+      "f1-score": 0.9567655484452501,
+      "support": 648.0
+    }
+  },
+  "note": "Most rows are generated from documented symptom frequencies; real-world accuracy is not established."
+}

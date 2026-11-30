@@ -10,9 +10,9 @@ import { fetchScreeningDrafts, type ScreeningDraft } from "./clinicalScreeningAp
 import { ClinicalDraftResult } from "./ClinicalScreeningResult";
 import { conditionNames } from "./AdditionalMedicineScopes";
 
-type RecordRow = { kind: "legacy"; draft: PrescriptionDraft } | { kind: "six"; draft: ScreeningDraft };
+type RecordRow = { kind: "legacy"; draft: PrescriptionDraft } | { kind: "clinical"; draft: ScreeningDraft };
 const recordKey = (row: RecordRow) => `${row.kind}:${row.draft.id}`;
-const diagnosisLabel = (row: RecordRow) => row.kind === "six" ? conditionNames[row.draft.result.condition] : row.draft.snapshot.diagnosis.condition_label;
+const diagnosisLabel = (row: RecordRow) => row.kind === "clinical" ? conditionNames[row.draft.result.condition] : row.draft.snapshot.diagnosis.condition_label;
 
 export default function DraftRecords() {
   const [records, setRecords] = useState<RecordRow[]>([]);
@@ -28,7 +28,7 @@ export default function DraftRecords() {
     try {
       const [legacy, clinical] = await Promise.all([fetchDrafts(), fetchScreeningDrafts()]);
       if (!alive.current || current !== sequence.current) return;
-      const rows: RecordRow[] = [...legacy.map((draft) => ({ kind: "legacy" as const, draft })), ...clinical.map((draft) => ({ kind: "six" as const, draft }))];
+      const rows: RecordRow[] = [...legacy.map((draft) => ({ kind: "legacy" as const, draft })), ...clinical.map((draft) => ({ kind: "clinical" as const, draft }))];
       rows.sort((a, b) => Date.parse(b.draft.created_at) - Date.parse(a.draft.created_at) || b.draft.revision - a.draft.revision);
       setRecords(rows); setSelected((old) => rows.some((row) => recordKey(row) === old) ? old : rows[0] ? recordKey(rows[0]) : "");
     } catch (err) {
@@ -45,7 +45,7 @@ export default function DraftRecords() {
       {!loading && !error && (records.length ? <label className="mt-4 block space-y-2"><span className="text-xs font-semibold text-slate-700">Saved prescription draft</span><select aria-label="Saved prescription draft" className={controlStyle} value={selected} onChange={(e) => setSelected(e.target.value)}>{records.map((row) => <option key={recordKey(row)} value={recordKey(row)}>Patient {row.draft.patient} · {diagnosisLabel(row)} · Version {row.draft.revision} · {new Date(row.draft.created_at).toLocaleString(undefined, { timeZone: "Asia/Colombo" })} · {row.draft.current_state.is_current ? "Current inputs" : "Historical / stale"}</option>)}</select></label> : <div className="mt-4"><Unavailable title="No saved screening drafts">Generate a draft in Prescription Workspace after reviewing the visit inputs and medicine rules.</Unavailable></div>)}
       {active && <p className="mt-3 break-all text-xs text-slate-500">Patient ID: {active.draft.patient} · Consultation: {active.draft.consultation_id}</p>}
     </Section>
-    {active && (active.kind === "six" ? <ClinicalDraftResult draft={active.draft} /> : <DraftResult draft={active.draft} edited={false} />)}
+    {active && (active.kind === "clinical" ? <ClinicalDraftResult draft={active.draft} /> : <DraftResult draft={active.draft} edited={false} />)}
     <div className="grid items-start gap-6 sm:grid-cols-2"><Section title="Doctor-approved prescriptions" icon={FileCheck}><p className="text-xs">Saved screening drafts remain separate from doctor decisions.</p><Link className={buttonStyle} href="/doctor/validation-approval-history">Open doctor decision history</Link></Section><Section title="Edited and rejected proposals" icon={FileX}><p className="text-xs">Doctor decisions and reasons are retained in the synthetic workflow history.</p><Link className={buttonStyle} href="/doctor/validation-approval-history">View recorded decisions</Link></Section></div>
   </PageFrame>;
 }

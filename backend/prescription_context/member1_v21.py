@@ -182,7 +182,7 @@ def adapt_member1_v21(payload):
     code = primary['condition_code'].casefold()
     supported = code in HANDOFF_CONDITIONS
     if not supported:
-        issues.append({'field': 'payload.primary_diagnosis.condition_code', 'reason': 'Primary condition is outside the six-condition handoff; no supported diagnosis is prefilled.'})
+        issues.append({'field': 'payload.primary_diagnosis.condition_code', 'reason': 'Primary condition is outside the supported conditions; no supported diagnosis is prefilled.'})
     return {
         'schema_version': '2.1', 'analysis_reference': data['analysis_reference'],
         'patient_id': data['patient_id'], 'doctor_id': data['doctor_id'], 'consultation_id': str(data['consultation_id']),

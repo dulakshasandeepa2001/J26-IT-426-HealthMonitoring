@@ -57,7 +57,7 @@ function SourceLinks({ sources }: { sources: Source[] }) {
   );
 }
 
-export function SixConditionFormulary() {
+export function ClinicalFormulary() {
   const [data, setData] = useState<Formulary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -83,7 +83,7 @@ export function SixConditionFormulary() {
   const active = data?.conditions[condition];
 
   return (
-    <Section title="Six-condition formulary" icon={BookMarked}>
+    <Section title="Clinical formulary" icon={BookMarked}>
       {loading && <p role="status" className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Loading formulary…</p>}
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">

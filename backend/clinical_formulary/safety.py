@@ -1,4 +1,4 @@
-"""Medicine safety screening against the six-condition formulary.
+"""Medicine safety screening against the clinical formulary.
 
 Pure functions: no database access. The view builds PatientFacts from the
 reviewed Step 2 record and passes it in. Every result lists each check that ran

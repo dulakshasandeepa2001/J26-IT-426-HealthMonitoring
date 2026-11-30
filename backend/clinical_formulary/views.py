@@ -18,7 +18,7 @@ from .safety import PatientFacts, screen_condition, screen_medicine
 
 
 class FormularyView(DoctorAccess, APIView):
-    """Read-only six-condition formulary for approved doctors."""
+    """Read-only clinical formulary for approved doctors."""
 
     def get(self, request):
         data = load_formulary()

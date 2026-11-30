@@ -71,7 +71,7 @@ Under `frontend/src/features/prescription-intelligence/`:
   binding guards for the existing Step 9 APIs.
 - `clinicalAssessmentFields.ts`: unknown defaults and condition-specific labels,
   concerns, symptom targets and assessment options.
-- `SixConditionDraftFlow.tsx`: prerequisites, independent assessment, preview,
+- `ClinicalScreeningFlow.tsx`: prerequisites, independent assessment, preview,
   acknowledgement, safe retries and saved version display.
 - `ClinicalScreeningResult.tsx`: candidate groups, source-linked exclusions,
   bounded regimen display and unapproved saved assessment view.
@@ -83,12 +83,12 @@ Under `frontend/src/features/prescription-intelligence/`:
 
 Verification files under `frontend/tests/`:
 
-- `six_condition_api_bridge.py`: disposable in-memory Django API bridge; only
+- `clinical_api_bridge.py`: disposable in-memory Django API bridge; only
   test accounts, synthetic clinical contexts and test-only review decisions.
-- `six-condition-workspace.mjs`: browser-to-real-API workflow coverage.
+- `clinical-workspace.mjs`: browser-to-real-API workflow coverage.
 - `prescription-drafts.mjs`: existing entry point now delegates to that suite,
   replacing the obsolete two-condition UI fixture contract.
-- `six-condition-handoff.mjs`: preserves diagnosis/handoff checks with the new
+- `condition-handoff.mjs`: preserves diagnosis/handoff checks with the new
   prerequisite UI; source facts do not verify patient history or clinical inputs.
 
 No production backend engine, model, review or configuration source was changed.
@@ -106,14 +106,14 @@ From `frontend`, with the local Next development server running:
 
 ```powershell
 node tests/prescription-drafts.mjs
-node tests/six-condition-handoff.mjs
+node tests/condition-handoff.mjs
 node tests/component1-analysis.mjs
 node tests/medicine-knowledge.mjs
 node node_modules/typescript/bin/tsc --noEmit
-node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/clinicalScreeningApi.ts src/features/prescription-intelligence/clinicalAssessmentFields.ts src/features/prescription-intelligence/SixConditionDraftFlow.tsx src/features/prescription-intelligence/ClinicalScreeningResult.tsx src/features/prescription-intelligence/PrescriptionWorkspace.tsx src/features/prescription-intelligence/DraftRecords.tsx src/features/prescription-intelligence/Member1Report.tsx
+node node_modules/eslint/bin/eslint.js src/features/prescription-intelligence/clinicalScreeningApi.ts src/features/prescription-intelligence/clinicalAssessmentFields.ts src/features/prescription-intelligence/ClinicalScreeningFlow.tsx src/features/prescription-intelligence/ClinicalScreeningResult.tsx src/features/prescription-intelligence/PrescriptionWorkspace.tsx src/features/prescription-intelligence/DraftRecords.tsx src/features/prescription-intelligence/Member1Report.tsx
 ```
 
-`node tests/six-condition-workspace.mjs` runs the same new suite directly. It
+`node tests/clinical-workspace.mjs` runs the same new suite directly. It
 requires the existing `.venv`, installed frontend Playwright and local Chromium.
 All browser backend requests are intercepted and forwarded to real Django APIs
 inside SQLite memory. They never go to the configured live clinical database.

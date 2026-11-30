@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const origin = process.env.MEDITRACK_TEST_URL || 'http://127.0.0.1:3000';
-const artifacts = process.env.MEDITRACK_TEST_RESULTS_DIR || join(tmpdir(), 'meditrack-six-condition-handoff');
+const artifacts = process.env.MEDITRACK_TEST_RESULTS_DIR || join(tmpdir(), 'meditrack-condition-handoff');
 const codes = ['influenza', 'chickenpox', 'measles', 'mumps', 'viral_conjunctivitis', 'viral_gastroenteritis'];
 const labels = ['Influenza', 'Chickenpox', 'Measles', 'Mumps', 'Viral conjunctivitis', 'Viral gastroenteritis'];
 const doctor = { id: 101, role: 'doctor', username: 'six_condition_test', doctorID: 'DOC-TEST' };
@@ -125,7 +125,7 @@ try {
     assert.equal(await page.locator('main').evaluate((element) => element.scrollWidth > element.clientWidth + 1), false);
   }
   mkdirSync(artifacts, { recursive: true });
-  await page.screenshot({ path: join(artifacts, 'six-condition-handoff.png'), fullPage: true });
+  await page.screenshot({ path: join(artifacts, 'condition-handoff.png'), fullPage: true });
   await page.reload();
   await visible(page.getByText('Review/save allergies and current medicines for this visit first.', { exact: true }));
   const bad = structuredClone(normalized[0]);
@@ -138,7 +138,7 @@ try {
   assert.equal(await page.getByText('Handoff schema: 2.1', { exact: true }).count(), 0);
   assert.deepEqual(errors, []);
   console.log('PASS: mobile layout, refresh persistence, no patient/context/draft writes, no publication and malformed v2.1 rejection.');
-  console.log('Screenshot: ' + join(artifacts, 'six-condition-handoff.png'));
+  console.log('Screenshot: ' + join(artifacts, 'condition-handoff.png'));
 } finally {
   await browser.close();
 }

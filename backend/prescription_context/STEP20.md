@@ -88,7 +88,7 @@ clinical screening drafts, catalogue reviews and accounts are preserved.
 
 - `frontend/src/features/prescription-intelligence/PatientClinicalInputs.tsx`
   replaces `QuickClinicalReview.tsx` and removes duplicate confirmation UI.
-- `PrescriptionWorkspace.tsx` and `SixConditionDraftFlow.tsx` place the clinical
+- `PrescriptionWorkspace.tsx` and `ClinicalScreeningFlow.tsx` place the clinical
   inputs in Patient information while preserving the bound screening state and
   expose the explicit confirm-and-screen action.
 - `DoctorReviewFlow.tsx` and `reviewApi.ts` show RF model provenance, per-task
@@ -122,7 +122,7 @@ Set-Location backend
 # routed to the isolated in-memory Django bridge, not the live HTTP backend.
 Set-Location ..\frontend
 node tests/doctor-review.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node node_modules/typescript/bin/tsc --noEmit
 ```
 

@@ -45,7 +45,7 @@ publication.
 - `frontend/src/features/prescription-intelligence/PatientContextForm.tsx`
 - `frontend/src/features/prescription-intelligence/ScreeningNextActions.tsx`
 - `frontend/src/features/prescription-intelligence/QuickClinicalReview.tsx`
-- `frontend/src/features/prescription-intelligence/SixConditionDraftFlow.tsx`
+- `frontend/src/features/prescription-intelligence/ClinicalScreeningFlow.tsx`
 - `frontend/src/features/prescription-intelligence/MedicineKnowledge.tsx`
 - Focused helper and real-API browser checks in `frontend/tests`.
 
@@ -56,7 +56,7 @@ From `frontend`:
 ```powershell
 node node_modules/typescript/bin/tsc --noEmit
 node tests/history-name-suggestions.mjs
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/doctor-review.mjs
 ```
 

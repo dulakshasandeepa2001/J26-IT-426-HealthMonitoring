@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "version": "six-condition-formulary-2026-11-30-draft2",
+  "version": "clinical-formulary-2026-11-30-draft2",
   "status": "pending_advisor_review",
   "disclaimer": "Draft compiled from standard WHO/CDC guidance and product labelling for research use. Every dose, rule and source link must be verified against the current product label and approved by the medical advisor before clinical use.",
   "allergy_groups": {

@@ -107,7 +107,7 @@ export async function saveScreeningDraft(visit: string, body: ScreeningRequest &
   return row;
 }
 export async function fetchScreeningDrafts(visit?: string): Promise<ScreeningDraft[]> {
-  const rows: ScreeningDraft[] = await apiRequest("/api/prescription/six-condition-drafts/" + (visit ? `?consultation=${encodeURIComponent(visit)}` : ""));
+  const rows: ScreeningDraft[] = await apiRequest("/api/prescription/screening-drafts/" + (visit ? `?consultation=${encodeURIComponent(visit)}` : ""));
   for (const row of rows) {
     checkResult(row.result);
     if (visit && row.consultation_id !== visit) throw new Error("Draft history belongs to another consultation.");

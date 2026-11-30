@@ -119,7 +119,7 @@ invalid for dispensing. Both frozen RF bundle verifications passed.
 From `frontend`, with its development server running:
 
 ```powershell
-node tests/six-condition-workspace.mjs
+node tests/clinical-workspace.mjs
 node tests/doctor-review.mjs
 node node_modules/typescript/bin/tsc --noEmit
 ```
@@ -151,7 +151,7 @@ new pair review must be performed by the doctor; it was not automatically filled
   active extension-aware previews, immutable saves, freshness and offered scope.
 - `prescription_review/services.py`, `rf_inference.py`: extension-aware
   revalidation and explicit frozen-model interaction abstention.
-- Frontend clinical API/types, PatientClinicalInputs, SixConditionDraftFlow,
+- Frontend clinical API/types, PatientClinicalInputs, ClinicalScreeningFlow,
   ScreeningNextActions and ClinicalScreeningResult: source review and provenance.
 - `usePrescription.ts`: idempotent selection of the current patient/visit.
 - Focused backend tests and the expanded six-condition browser regression.
