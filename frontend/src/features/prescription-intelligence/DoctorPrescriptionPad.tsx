@@ -2,13 +2,14 @@
 
 import React, { useState, useMemo, useCallback, useSyncExternalStore } from "react";
 import { 
-  FileText, Plus, Trash2, CheckCircle2, Printer, AlertTriangle,
+  FileText, Plus, Trash2, CheckCircle2, AlertTriangle,
   Sparkles, RefreshCw, ShieldAlert, Stethoscope, Clock, Calendar
 } from "lucide-react";
 import type { usePrescription } from "./usePrescription";
 import { conditionLabel } from "./analysisData";
 import type { OverrideRecord, ScreeningResult } from "./SmartMedicineRanker";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { issuePrescription, withdrawPrescription } from "./prescriptionApi";
 
 export interface PrescribedMedicine {
   id: string;
@@ -281,12 +282,30 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     persist(updated, advice, status);
   };
 
-  // Approve action
-  const handleApprove = () => {
-    const now = new Date().toISOString();
-    setStatus("approved");
-    setApprovedAt(now);
-    persist(medicines, advice, "approved", now);
+  // Approving sends the prescription to the patient's portal (the doctor no longer prints it).
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const handleApprove = async () => {
+    if (!visit || status !== "draft" || sending) return;
+    const named = medicines.filter((m) => m.name.trim());
+    if (named.length === 0) { setSendError("Add at least one medicine with a name."); return; }
+    setSending(true);
+    setSendError("");
+    try {
+      const issued = await issuePrescription(visit.id, {
+        medicines: named.map(({ name, dosage, frequency, duration, instructions }) => ({
+          name: name.trim(), dosage: dosage ?? "", frequency: frequency ?? "", duration: duration ?? "", instructions: instructions ?? "",
+        })),
+        advice,
+      });
+      setStatus("approved");
+      setApprovedAt(issued.issued_at);
+      persist(medicines, advice, "approved", issued.issued_at);
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : "Could not send the prescription to the patient. Try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   // Reject the whole prescription, with the doctor's reason. Nothing is prescribed.
@@ -298,8 +317,21 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     persist(medicines, advice, "rejected", null, record);
   };
 
-  // Edit again after an approval or a rejection
-  const handleRejectOrUnlock = () => {
+  // Edit again after an approval or a rejection. An approved one is taken back from the patient first.
+  const handleRejectOrUnlock = async () => {
+    if (!visit || sending) return;
+    if (status === "approved") {
+      setSending(true);
+      setSendError("");
+      try {
+        await withdrawPrescription(visit.id);
+      } catch (err) {
+        setSendError(err instanceof Error ? err.message : "Could not take the prescription back from the patient. Try again.");
+        setSending(false);
+        return;
+      }
+      setSending(false);
+    }
     updatePad({ status: "draft", approvedAt: null, rejection: null });
     persist(medicines, advice, "draft", null);
   };
@@ -328,7 +360,9 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     handleRemoveScreened,
     handleApprove,
     handleReject,
-    handleRejectOrUnlock
+    handleRejectOrUnlock,
+    sending,
+    sendError,
   };
 }
 
@@ -357,13 +391,10 @@ export function DoctorPrescriptionPad({
     updateMedicine,
     addMedicine,
     removeMedicine,
-    handleRejectOrUnlock
+    handleRejectOrUnlock,
+    sending,
+    sendError,
   } = pad;
-
-  // Print prescription
-  const handlePrint = () => {
-    window.print();
-  };
 
   if (!visit || !patient) {
     return (
@@ -399,24 +430,35 @@ export function DoctorPrescriptionPad({
               </h2>
               <p className="text-[11px] text-slate-500">
                 {status === "approved"
-                  ? `Approved${approvedAt ? ` at ${new Date(approvedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""}. Print it, or revise it if something changes.`
+                  ? `Approved${approvedAt ? ` at ${new Date(approvedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""} and sent to the patient's portal, where they can download it.`
                   : "Check each dose and instruction, then press Approve Prescription below."}
               </p>
             </div>
           </div>
           {status === "approved" && (
             <div className="flex items-center gap-2">
-              <button type="button" onClick={handlePrint}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-purple-700">
-                <Printer className="h-3.5 w-3.5" aria-hidden="true" /> Print
-              </button>
-              <button type="button" onClick={handleRejectOrUnlock}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50">
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Revise
+              {/* Status only (not a button): the prescription is already in the patient's portal. */}
+              <span role="status" className="inline-flex cursor-default select-none items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Sent to the patient
+              </span>
+              <button type="button" disabled={sending} onClick={async () => {
+                const ok = await confirmAction({
+                  title: "Revise this prescription?",
+                  message: "It will be taken back from the patient until you approve it again.",
+                  confirmLabel: "Revise",
+                  kind: "warning",
+                });
+                if (ok) await handleRejectOrUnlock();
+              }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">
+                <RefreshCw className={`h-3.5 w-3.5 ${sending ? "animate-spin" : ""}`} aria-hidden="true" /> Revise
               </button>
             </div>
           )}
         </div>
+        {sendError && (
+          <p role="alert" className="border-t border-rose-100 bg-rose-50 px-5 py-2.5 text-xs font-semibold text-rose-700">{sendError}</p>
+        )}
         <dl className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-4">
           {[
             { label: "Patient", value: patient.display_name || patient.username },

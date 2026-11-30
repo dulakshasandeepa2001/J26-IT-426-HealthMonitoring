@@ -273,7 +273,7 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
                 </p>
               </div>
             )}
-            <button type="button" onClick={padState.handleRejectOrUnlock}
+            <button type="button" onClick={() => { void padState.handleRejectOrUnlock(); }}
               className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Reopen the prescription
             </button>
@@ -317,7 +317,7 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
         {prescriptionDone && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 print:hidden">
             <p className="flex items-center gap-2 text-sm font-bold text-emerald-900">
-              <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Prescription approved. All steps are complete.
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Prescription approved and sent to the patient. They can download it from their portal.
             </p>
             <Link href="/doctor/consultation-room" className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">
               Back to Consultation Room
@@ -369,12 +369,21 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
             </button>
             <button
               type="button"
-              onClick={padState.handleApprove}
-              disabled={!medicinesDone || padState.medicines.length === 0}
-              title={padState.medicines.length === 0 ? "Add at least one medicine first" : undefined}
+              onClick={async () => {
+                const count = padState.medicines.length;
+                const ok = await confirmAction({
+                  title: "Approve and send to the patient?",
+                  message: `The prescription (${count} medicine${count === 1 ? "" : "s"}) will be sent to ${rx.activePatient?.display_name || "the patient"}'s portal, where they can download it.`,
+                  confirmLabel: "Approve & send",
+                  kind: "approve",
+                });
+                if (ok) await padState.handleApprove();
+              }}
+              disabled={!medicinesDone || padState.medicines.length === 0 || padState.sending}
+              title={padState.medicines.length === 0 ? "Add at least one medicine first" : "Approve and send to the patient"}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-black text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <CheckCircle2 className="h-4 w-4" /> Approve Prescription
+              {padState.sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Approve Prescription
             </button>
           </div>
         )}

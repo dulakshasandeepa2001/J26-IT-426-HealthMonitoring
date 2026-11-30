@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { AlertTriangle, LogOut, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, LogOut, Send, Trash2, XCircle } from "lucide-react";
 
 /**
  * One "Are you sure?" popup for the whole site (logout, delete, remove, reject).
@@ -15,7 +15,7 @@ export interface ConfirmOptions {
   message?: string;
   confirmLabel?: string;
   cancelLabel?: string;
-  kind?: "delete" | "reject" | "logout" | "warning";
+  kind?: "delete" | "reject" | "logout" | "warning" | "approve";
 }
 
 interface Pending extends ConfirmOptions { resolve: (ok: boolean) => void }
@@ -45,14 +45,15 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-const ICONS = { delete: Trash2, reject: XCircle, logout: LogOut, warning: AlertTriangle };
+const ICONS = { delete: Trash2, reject: XCircle, logout: LogOut, warning: AlertTriangle, approve: Send };
 
-// Colour by meaning: red = remove / leave, orange = reject, amber = caution.
+// Colour by meaning: red = remove / leave, orange = reject, amber = caution, green = approve / send.
 const TONES = {
   delete: { icon: "bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400", button: "bg-red-600 hover:bg-red-700 shadow-red-600/20" },
   logout: { icon: "bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-400", button: "bg-red-600 hover:bg-red-700 shadow-red-600/20" },
   reject: { icon: "bg-orange-100 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400", button: "bg-orange-600 hover:bg-orange-700 shadow-orange-600/20" },
   warning: { icon: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400", button: "bg-amber-500 hover:bg-amber-600 shadow-amber-500/20" },
+  approve: { icon: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400", button: "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20" },
 };
 
 export function ConfirmHost() {

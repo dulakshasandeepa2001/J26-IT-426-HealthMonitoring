@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Navbar from "@/components/Navbar";
 import { 
   Sparkles, 
   Activity, 
@@ -131,8 +130,8 @@ export default function SymptomChecker() {
   const primaryDiag = diagnoses[0];
 
   return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100 flex flex-col font-sans">
-      <Navbar />
+    // Shown inside the patient portal sidebar layout (app/patient/layout.tsx), so no separate site navbar.
+    <div className="-m-4 sm:-m-6 lg:-m-8 min-h-full bg-[#070b14] text-slate-100 flex flex-col font-sans" data-theme-native>
 
       <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         

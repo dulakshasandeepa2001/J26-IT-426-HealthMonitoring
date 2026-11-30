@@ -182,6 +182,30 @@ export interface AppointmentHandoff {
 }
 
 /** Open (or reuse) the visit for a live-queue appointment and save its voice analysis. */
+// ─── Prescriptions sent to the patient portal ──────────────────────────────────
+export interface IssuedMedicine { name: string; dosage: string; frequency: string; duration: string; instructions: string }
+export interface IssuedPrescription {
+  id: string;
+  consultation: string;
+  status: "issued" | "withdrawn";
+  issued_at: string;
+  diagnosis: string;
+  medicines: IssuedMedicine[];
+  advice: string;
+  doctor: { name: string; qualifications: string; hospital: string; registration: string };
+  patient: { name: string; age_years: number | null; gender: string };
+}
+
+/** Approve the prescription and send it to the patient (re-approving replaces it). */
+export async function issuePrescription(consultationId: string, data: { medicines: IssuedMedicine[]; advice: string }): Promise<IssuedPrescription> {
+  return apiRequest(`/api/prescription/consultations/${consultationId}/issue/`, { method: "POST", body: JSON.stringify(data) });
+}
+
+/** Take a sent prescription back from the patient (before revising or rejecting it). */
+export async function withdrawPrescription(consultationId: string): Promise<void> {
+  await apiRequest(`/api/prescription/consultations/${consultationId}/issue/`, { method: "DELETE" });
+}
+
 export async function openConsultationFromAppointment(data: {
   appointment_id: number;
   analysis?: unknown;

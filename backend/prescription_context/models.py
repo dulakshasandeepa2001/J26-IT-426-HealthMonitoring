@@ -67,3 +67,23 @@ class PrescriptionContextDiagnosisconfirmation(models.Model):
 
     class Meta:
         db_table = 'prescription_context_diagnosisconfirmation'
+
+
+class IssuedPrescription(models.Model):
+    """A prescription the doctor approved; the patient sees and downloads it. One per visit."""
+    STATUS_CHOICES = (('issued', 'Issued'), ('withdrawn', 'Withdrawn'))
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    consultation = models.OneToOneField(PrescriptionContextConsultation, models.CASCADE, related_name='issued_prescription')
+    patient = models.ForeignKey(settings.AUTH_USER_MODEL, models.DO_NOTHING, related_name='issued_prescriptions')
+    doctor = models.ForeignKey(settings.AUTH_USER_MODEL, models.DO_NOTHING, related_name='prescriptions_issued')
+    diagnosis = models.CharField(max_length=200)
+    medicines = models.JSONField(default=list)
+    advice = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='issued')
+    issued_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'prescription_context_issuedprescription'
+        ordering = ('-issued_at',)
