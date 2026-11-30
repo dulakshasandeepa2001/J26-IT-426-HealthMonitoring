@@ -74,6 +74,16 @@ class IssuedPrescriptionTests(TestCase):
         self.assertEqual(self.issue(medicines=[]).status_code, 400)
         self.assertEqual(self.issue(medicines=[{'name': '  '}]).status_code, 400)
 
+    def test_doctor_sees_issued_history_only_for_their_patients(self):
+        self.issue()
+        mine = self.client_for(self.doctor).get('/api/prescription/issued-prescriptions/').json()
+        self.assertEqual([item['patient_id'] for item in mine], [self.patient.pk])
+        filtered = self.client_for(self.doctor).get(f'/api/prescription/issued-prescriptions/?patient={self.other_patient.pk}').json()
+        self.assertEqual(filtered, [])
+        # A doctor with no visit for this patient sees nothing.
+        self.assertEqual(self.client_for(self.other_doctor).get('/api/prescription/issued-prescriptions/').json(), [])
+        self.assertEqual(self.client_for(self.patient).get('/api/prescription/issued-prescriptions/').status_code, 403)
+
     def test_patient_health_profile_shows_only_their_own_data(self):
         profile = self.client_for(self.patient).get('/api/prescription/my-health-profile/').json()
         self.assertEqual(profile['gender'], 'female')

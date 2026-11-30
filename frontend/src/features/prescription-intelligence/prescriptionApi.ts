@@ -196,6 +196,11 @@ export interface IssuedPrescription {
   patient: { name: string; age_years: number | null; gender: string };
 }
 
+/** Prescriptions sent to the doctor's own patients (by any doctor): their medication history. */
+export async function fetchIssuedPrescriptions(): Promise<(IssuedPrescription & { patient_id: number })[]> {
+  return apiRequest("/api/prescription/issued-prescriptions/");
+}
+
 /** Approve the prescription and send it to the patient (re-approving replaces it). */
 export async function issuePrescription(consultationId: string, data: { medicines: IssuedMedicine[]; advice: string }): Promise<IssuedPrescription> {
   return apiRequest(`/api/prescription/consultations/${consultationId}/issue/`, { method: "POST", body: JSON.stringify(data) });

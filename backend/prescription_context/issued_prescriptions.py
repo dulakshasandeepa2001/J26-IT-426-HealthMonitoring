@@ -13,7 +13,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .access import IsApprovedDoctor, IsApprovedPatient
+from .access import IsApprovedDoctor, IsApprovedPatient, assigned_patients
 from .models import IssuedPrescription, PrescriptionContextConsultation, PrescriptionContextDiagnosisconfirmation
 from .patient_data import patient_age
 
@@ -105,6 +105,22 @@ class IssuePrescriptionView(SessionView):
         visit = self._visit(request, consultation_id)
         IssuedPrescription.objects.filter(consultation=visit).update(status='withdrawn', updated_at=timezone.now())
         return Response(status=204)
+
+
+class DoctorIssuedPrescriptionsView(SessionView):
+    """Prescriptions sent to the doctor's own patients (by any doctor), newest first: the
+    patient's medication history. Optional ?patient=<id> limits it to one patient."""
+    permission_classes = [IsApprovedDoctor]
+
+    def get(self, request):
+        items = IssuedPrescription.objects.select_related('doctor', 'patient').filter(
+            patient__in=assigned_patients(request.user), status='issued',
+        )
+        patient = request.query_params.get('patient')
+        if patient is not None:
+            patient = serializers.IntegerField(min_value=1).run_validation(patient)
+            items = items.filter(patient_id=patient)
+        return Response([{**issued_payload(item), 'patient_id': item.patient_id} for item in items.order_by('-issued_at')[:200]])
 
 
 class MyPrescriptionsView(SessionView):

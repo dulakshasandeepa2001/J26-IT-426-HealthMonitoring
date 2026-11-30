@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, Loader2,
@@ -48,6 +49,7 @@ function readUi(visitId: string): WorkspaceUi {
 export default function PrescriptionWorkspace({ requestedConsultation, selectedDiagnosis }: {
   requestedConsultation?: string; selectedDiagnosis?: SelectedDiagnosis;
 }) {
+  const router = useRouter();
   const rx = usePrescription(requestedConsultation, selectedDiagnosis);
   const padState = usePrescriptionPadState(rx);
   const visitId = rx.activeConsultation?.id ?? null;
@@ -102,6 +104,18 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
     if (index < 0 || index > reachable) return;
     updateUi({ step: index });
     wizardTop.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  // This patient is done: forget everything the browser kept for the workspace (step, diagnosis
+  // draft, pad, selected visit) and go back for the next patient. The approved prescription is
+  // already saved on the server, so nothing the patient needs is lost.
+  function finishAndReturn() {
+    const clear = (store: Storage, prefixes: string[]) => {
+      Object.keys(store).filter((key) => prefixes.some((prefix) => key.startsWith(prefix))).forEach((key) => store.removeItem(key));
+    };
+    clear(sessionStorage, ["meditrack_workspace_wizard_", "meditrack_dx_draft_", "meditrack_active_encounter_"]);
+    if (visitId) localStorage.removeItem(`meditrack_rx_pad_${visitId}`);
+    router.replace("/doctor/consultation-room");
   }
 
   const panel = (index: number) => (current === index ? "space-y-6" : "hidden");
@@ -273,10 +287,16 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
                 </p>
               </div>
             )}
-            <button type="button" onClick={() => { void padState.handleRejectOrUnlock(); }}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Reopen the prescription
-            </button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => { void padState.handleRejectOrUnlock(); }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Reopen the prescription
+              </button>
+              <button type="button" onClick={finishAndReturn}
+                className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-900">
+                Back to Consultation Room
+              </button>
+            </div>
           </div>
         ) : medicinesDone && <DoctorPrescriptionPad rx={rx} padState={padState} />}
 
@@ -319,9 +339,9 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
             <p className="flex items-center gap-2 text-sm font-bold text-emerald-900">
               <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Prescription approved and sent to the patient. They can download it from their portal.
             </p>
-            <Link href="/doctor/consultation-room" className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">
+            <button type="button" onClick={finishAndReturn} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800">
               Back to Consultation Room
-            </Link>
+            </button>
           </div>
         )}
       </div>

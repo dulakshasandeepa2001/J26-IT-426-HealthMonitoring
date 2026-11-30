@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, BookOpen, CalendarClock, CheckCircle2, Clock, FileClock, History, Hourglass, Pill,
+  ArrowRight, BookOpen, CalendarClock, CheckCircle2, Clock, FileClock, Hourglass, Pill,
   RefreshCw, Stethoscope, UserRound, Users,
 } from "lucide-react";
 import { apiRequest, getSession } from "@/lib/api";
@@ -238,12 +238,11 @@ export default function DoctorDashboard() {
       {/* ── Quick access ── */}
       <section aria-labelledby="quick-access-title">
         <h2 id="quick-access-title" className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">Quick access</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { href: "/doctor/consultation-room", icon: Stethoscope, title: "Consultation Room", text: "Queue, patient and voice analysis" },
             { href: "/doctor/prescription-workspace", icon: Pill, title: "Prescription Workspace", text: "Safety-screened prescribing" },
-            { href: "/doctor/prescription-records", icon: FileClock, title: "Prescription Records", text: "Past prescriptions" },
-            { href: "/doctor/patient-medication-history", icon: History, title: "Medication History", text: "A patient's medicines" },
+            { href: "/doctor/patient-records", icon: FileClock, title: "Patient Records", text: "Allergies, medicines and prescriptions" },
             { href: "/doctor/medicine-knowledge", icon: BookOpen, title: "Medicine Knowledge", text: "Formulary and rules" },
           ].map(({ href, icon: Icon, title, text }) => (
             <Link key={href} href={href} className={`${card} group flex items-center gap-3 p-4 transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md dark:hover:border-blue-400/30`}>

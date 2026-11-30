@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  BookOpen, ClipboardCheck, FileClock, History, LayoutDashboard, LogOut,
+  BookOpen, ClipboardCheck, FileClock, LayoutDashboard, LogOut,
   Menu, PanelLeftClose, PanelLeftOpen, Pill, Settings, Stethoscope, X,
 } from "lucide-react";
 import { DoctorProvider, useDoctor } from "./DoctorContext";
@@ -17,8 +17,7 @@ const navigation = [
   { label: "Dashboard", href: "/doctor/dashboard", icon: LayoutDashboard },
   { label: "Consultation Room", href: "/doctor/consultation-room", icon: Stethoscope },
   { label: "Prescription Workspace", href: "/doctor/prescription-workspace", icon: Pill },
-  { label: "Prescription Records", href: "/doctor/prescription-records", icon: FileClock },
-  { label: "Patient Medication History", href: "/doctor/patient-medication-history", icon: History },
+  { label: "Patient Records", href: "/doctor/patient-records", icon: FileClock },
   { label: "Medicine Knowledge", href: "/doctor/medicine-knowledge", icon: BookOpen },
   { label: "Validation and Approval History", href: "/doctor/validation-approval-history", icon: ClipboardCheck },
 ];
