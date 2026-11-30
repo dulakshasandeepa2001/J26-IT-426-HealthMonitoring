@@ -82,6 +82,12 @@ interface VoiceDiagnosis {
   severity_level?: string;
   /** Findings heard in the consultation that support this condition (supported-condition scope). */
   evidence?: string[];
+  clinical_description?: string;
+}
+
+/** Bring the analysis result into view once it has rendered (it sits below the transcript). */
+function scrollToVoiceResult() {
+  window.setTimeout(() => document.getElementById("voice-analysis-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
 }
 interface VoiceAnalysis {
   primary_diagnosis?: VoiceDiagnosis;
@@ -892,6 +898,8 @@ export default function ConsultationRoom() {
         }
         if (data.payload) {
           setAiAnalysis(data.payload);
+          setSelectedCondition(null);
+          scrollToVoiceResult();
           const detectedV = data.payload.clinical_vitals || data.payload.extracted_clinical_notes?.vital_signs_mentioned;
           if (detectedV) {
             setDoctorVitals(prev => ({
@@ -949,6 +957,8 @@ export default function ConsultationRoom() {
 
       if (data && (data.status === "success" || data.status === "warning" || data.payload)) {
         setAiAnalysis(data.payload);
+        setSelectedCondition(null);
+        scrollToVoiceResult();
         const detectedV = data.payload.clinical_vitals || data.payload.extracted_clinical_notes?.vital_signs_mentioned;
         if (detectedV) {
           setDoctorVitals(prev => ({
@@ -1809,7 +1819,7 @@ export default function ConsultationRoom() {
                 activeDiagnosis.condition_code !== "UNCLASSIFIED_OUT_OF_SCOPE";
 
               return (
-              <div className="w-full mt-4 bg-gradient-to-br from-purple-50/90 via-white to-indigo-50/90 border border-purple-200 rounded-3xl p-5 text-left shadow-md space-y-4 animate-in fade-in slide-in-from-top-3 duration-300">
+              <div id="voice-analysis-result" className="w-full mt-4 scroll-mt-24 bg-gradient-to-br from-purple-50/90 via-white to-indigo-50/90 border border-purple-200 rounded-3xl p-5 text-left shadow-md space-y-4 animate-in fade-in slide-in-from-top-3 duration-300">
                 
                 {/* 1. TOP SECTION: Potential Clinical Conditions (Candidate Cards at the Very Top) */}
                 <div className="space-y-2.5">
@@ -1864,15 +1874,19 @@ export default function ConsultationRoom() {
                               ? "bg-white/25 text-white"
                               : "bg-purple-100 text-purple-800"
                           }`}>
-                            AI Top Match
+                            {aiAnalysis.primary_diagnosis.condition_code === "UNCLASSIFIED_OUT_OF_SCOPE" ? "No specific match" : "AI Top Match"}
                           </span>
-                          <span className="text-xs font-black" title="How well the heard findings match this condition (not a probability)">
-                            {Math.round((aiAnalysis.primary_diagnosis.confidence || 0) * 100)}% match
-                          </span>
+                          {!!aiAnalysis.primary_diagnosis.confidence && (
+                            <span className="text-xs font-black" title="How well the heard findings match this condition (not a probability)">
+                              {Math.round(aiAnalysis.primary_diagnosis.confidence * 100)}% match
+                            </span>
+                          )}
                         </div>
                         <p className="font-extrabold text-sm mt-1.5 leading-snug">{aiAnalysis.primary_diagnosis.condition_label}</p>
                         <span className="text-[10px] opacity-80 block mt-1">
-                          ICD-10: {aiAnalysis.primary_diagnosis.icd_10_code || "R69"} &bull; {aiAnalysis.primary_diagnosis.severity_level || "Standard"}
+                          {aiAnalysis.primary_diagnosis.condition_code === "UNCLASSIFIED_OUT_OF_SCOPE"
+                            ? aiAnalysis.primary_diagnosis.clinical_description || "Choose a possible condition below after clinical assessment."
+                            : <>ICD-10: {aiAnalysis.primary_diagnosis.icd_10_code || "R69"} &bull; {aiAnalysis.primary_diagnosis.severity_level || "Standard"}</>}
                         </span>
                         {!!aiAnalysis.primary_diagnosis.evidence?.length && (
                           <span className="text-[10px] opacity-90 block mt-1">Heard: {aiAnalysis.primary_diagnosis.evidence.join(", ")}</span>
@@ -2059,7 +2073,7 @@ export default function ConsultationRoom() {
                   </div>
                 )}
 
-                {/* 8. 1-Click Action Button: Send to Component 3 Prescription Workspace */}
+                {/* 8. 1-Click Action Button: open the Prescription Workspace */}
                 <div className="pt-3 border-t border-purple-200 flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="text-xs font-bold text-slate-800 block">
@@ -2069,7 +2083,7 @@ export default function ConsultationRoom() {
                     </span>
                     <span className="text-[10px] text-slate-500">
                       {isValidCondition
-                        ? "Transfers confirmed diagnosis, patient symptoms, and allergies to Component 3"
+                        ? "Opens the Prescription Workspace with this diagnosis and the patient's symptoms"
                         : "Please select a candidate condition above or record clinical notes"}
                     </span>
                   </div>

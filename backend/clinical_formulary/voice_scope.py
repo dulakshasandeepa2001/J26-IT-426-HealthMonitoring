@@ -61,23 +61,37 @@ EXTRA_FINDINGS = {
     "body_aches": [r"\bbody ?aches?\b", r"\baching all over\b", "ඇඟ රිදෙනවා", "ඇඟපත රිදෙනවා", "ඇඟ රිදීම"],
     "sore_throat": [r"\bsore throat\b", "උගුර රිදෙනවා", "උගුරේ අමාරුව"],
     "runny_nose": [r"\brunny nose\b", "හෙම්බිරිස්සාව", "සෙම"],
-    "rash": [r"\brash\b", "කුෂ්ඨ", "පලු"],
-    "blisters": [r"\bblisters?\b", r"\bfluid[- ]filled\b", r"\bwater blisters?\b", "බිබිලි", "දියර බිබිලි"],
+    "rash": [r"\brash\b", r"\bspots\b", "කුෂ්ඨ", "පලු", "ලප"],
+    "blisters": [r"\bblisters?\b", r"\bblister-like\b", r"\bfluid[- ]filled\b", r"\bwater blisters?\b",
+                 r"\bfilled with (?:water|fluid)\b", "බිබිලි", "දියර බිබිලි"],
     "itching": [r"\bitch(?:y|ing)\b", "කසනවා", "කැසීම"],
-    "rash_from_face": [r"\brash (?:started|starting|began) (?:on|from) the face\b", r"\bspread(?:ing)? from (?:the )?face\b"],
-    "mouth_spots": [r"\bwhite spots? (?:in|inside) (?:the )?mouth\b", r"\bkoplik\b"],
-    "jaw_swelling": [r"\bswollen (?:jaw|cheeks?|face near the ear)\b", r"\b(?:jaw|cheek) (?:is )?swell(?:ing|ed)\b",
-                     r"\bswelling (?:below|under|near|in front of) the ears?\b", r"\bparotid\b",
-                     "කම්මුල ඉදිම", "කම්මුල් ඉදිම", "හක්ක ඉදිම", "කම්මුල ඉදිමී"],
+    "rash_from_face": [r"\brash (?:started|starting|began) (?:on|from) the face\b", r"\bspread(?:ing)? from (?:the )?face\b",
+                       "මුහුණේ ඉඳන්", "මුහුණෙන් පටන්", "මූණේ ඉඳන්"],
+    "mouth_spots": [r"\bwhite spots? (?:in|inside) (?:the )?mouth\b", r"\bkoplik\b", r"කටේ\S*(?:\s+\S+){0,3}\s+සුදු\s*ලප"],
+    # Words may come between the body part and the sign ("my jaw is very swollen", "කම්මුල් දෙකම ඉදිමුණා").
+    "jaw_swelling": [r"\b(?:jaw|cheeks?)\b(?:\W+\w+){0,3}\W+(?:swollen|swelling|swelled|puffy|puffed)\b",
+                     r"\b(?:swollen|swelling|puffy)\b(?:\W+\w+){0,3}\W+(?:jaw|cheeks?)\b",
+                     r"\bswelling\b(?:\W+\w+){0,3}\W+ears?\b", r"\bears?\b(?:\W+\w+){0,3}\W+(?:swollen|swelling|puffy)\b",
+                     r"\bparotid\b",
+                     r"(?:කම්මුල|හක්ක|හකු|කන්|කන\s+යට)\S*(?:\s+\S+){0,3}\s+ඉදිම"],
     "pain_chewing": [r"\bpain (?:when|while) (?:chewing|eating|swallowing)\b", r"\b(?:hard|painful) to chew\b",
-                     "හපනකොට රිදෙනවා", "කනකොට රිදෙනවා", "හපන්න අමාරුයි"],
-    "red_eyes": [r"\bred eyes?\b", r"\beyes? (?:are |is )?red\b", r"\bpink eye\b", "ඇස් රතු", "ඇස රතු"],
-    "watery_eyes": [r"\bwatery eyes?\b", r"\beyes? (?:are |is )?(?:red and )?water(?:y|ing)\b", r"\beyes?\b.{0,25}\band watery\b",
-                    r"\btearing\b", "ඇස් වලින් කඳුළු", "කඳුළු ගලනවා"],
-    "eye_itch": [r"\bitchy eyes?\b", r"\beyes? (?:are )?itch(?:y|ing)\b", "ඇස් කසනවා", "ඇස කසනවා"],
-    "gritty_eyes": [r"\bgritty\b", r"\bsand in (?:my |the )?eyes?\b", r"\bsomething in (?:my |the )?eyes?\b"],
+                     r"\bhurts? to (?:chew|eat|swallow)\b", r"\bpainful (?:when|while) (?:chewing|eating)\b",
+                     r"\b(?:trouble|difficulty|problems?) (?:chewing|eating|swallowing)\b",
+                     "හපනකොට රිදෙනවා", "කනකොට රිදෙනවා", "හපන්න අමාරුයි", "කන්න අමාරු", "කෑම කන්න බෑ", "කන්න බෑ"],
+    "red_eyes": [r"\bred eyes?\b", r"\beyes?\b(?:\W+\w+){0,3}\W+(?:red(?:dish|ness)?|pink|bloodshot)\b",
+                 r"\b(?:red(?:ness)?|pink|bloodshot)\b(?:\W+\w+){0,2}\W+eyes?\b",
+                 r"\bpink eye\b", r"(?:ඇස්|ඇස|ඇහැ)\S*(?:\s+\S+){0,3}\s+රතු"],
+    "watery_eyes": [r"\bwatery eyes?\b", r"\beyes?\b(?:\W+\w+){0,4}\W+water(?:y|ing)\b", r"\beyes?\b.{0,25}\band watery\b",
+                    r"\b(?:keeps?|keep on) watering\b", r"\btearing\b", "කඳුළු ගලනවා",
+                    r"(?:ඇස්|ඇස)\S*(?:\s+\S+){0,3}\s+(?:කඳුළු|වතුර)"],
+    "eye_itch": [r"\bitchy eyes?\b", r"\beyes?\b(?:\W+\w+){0,5}\W+itch(?:y|ing)?\b", r"(?:ඇස්|ඇස)\S*(?:\s+\S+){0,2}\s+කස"],
+    "gritty_eyes": [r"\bgritty\b", r"\bsand in (?:my |the )?eyes?\b", r"\bsomething in (?:my |the )?eyes?\b",
+                    r"\bburning eyes?\b", r"\beyes?\b(?:\W+\w+){0,4}\W+burn(?:ing|s)?\b",
+                    r"(?:ඇස්|ඇස)\S*(?:\s+\S+){0,4}\s+(?:දනවා|දැවෙනවා|දවනවා|හිරිවැටෙනවා)"],
     "eye_discharge": [r"\b(?:eye )?discharge from (?:the |my )?eyes?\b", r"\bsticky (?:eyes?|discharge)\b", r"\beye discharge\b",
-                      r"\beyes? stuck together\b", "ඇස් වලින් කබ", "ඇසේ කබ", "කබ එනවා"],
+                      r"\beyes? stuck together\b", r"\beyes?\b(?:\W+\w+){0,4}\W+(?:gooey|goopy|crusty|crusted|pus)\b",
+                      r"\bcrust(?:y|ed)?\b(?:\W+\w+){0,3}\W+(?:lashes|eyelids?|eyes?)\b",
+                      "ඇස් වලින් කබ", "ඇසේ කබ", "කබ එනවා", "කබ බැඳිලා", r"(?:ඇස්|ඇස)\S*(?:\s+\S+){0,2}\s+ඇලිලා"],
     "diarrhoea": [r"\bdiarr?h(?:o)?ea\b", r"\bloose (?:motions|stools?)\b", r"\bwatery stools?\b", "පාචනය", "බඩ යනවා"],
     "vomiting": [r"\bvomit(?:ing|ed)?\b", r"\bthrowing up\b", "වමනය", "වමන"],
     "abdominal_pain": [r"\bstomach (?:ache|cramps?|pain)\b", r"\babdominal (?:cramps?|pain)\b", "බඩේ කැක්කුම", "බඩ රිදෙනවා"],
@@ -131,7 +145,7 @@ PROFILES = {
     "viral_conjunctivitis": {
         "label": "Viral conjunctivitis", "icd": "B30.9",
         "weights": {"red_eyes": 3, "watery_eyes": 2, "eye_itch": 1, "gritty_eyes": 1, "eye_discharge": 1, "runny_nose": 0.5},
-        "hallmarks": [{"red_eyes"}, {"watery_eyes", "eye_itch"}, {"eye_discharge"}],
+        "hallmarks": [{"red_eyes"}, {"watery_eyes", "eye_itch"}, {"watery_eyes", "gritty_eyes"}, {"eye_discharge"}],
         "against": {"rash": 0.5, "fever": 0.8},
     },
     "viral_gastroenteritis": {
@@ -151,7 +165,11 @@ SERIOUS_OUTSIDE = {"dengue", "typhoid", "malaria", "pneumonia", "tuberculosis", 
 
 _NEG_BEFORE = re.compile(r"\b(?:no|not|never|denies|denied|without|don'?t have|doesn'?t have|no history of|negative for)\b(?:\W+\w+){0,3}\W*$")
 _NEG_AFTER = re.compile(r"^\W*(?:\S+\s+){0,2}?\S*(?:නෑ|නැහැ|නැත|නැති|නොවේ|නෙවෙයි)")
+# "Does not stop / not going down" after a symptom means it persists, not that it is absent.
+_PERSISTS_AFTER = re.compile(r"^\W*(?:\S+\s+){0,1}?(?:නවතින්නේ|නවතින්නෙ|නතර වෙන්නේ|අඩු වෙන්නේ|අඩු වෙන්නෙ|අඩුවෙන්නේ|බහින්නේ|බහින්නෙ|හොඳ වෙන්නේ)\s*(?:නෑ|නැහැ|නැත)")
 _CLAUSES = re.compile(r"[.!?;\n।,]+|\bbut\b|නමුත්|හැබැයි")
+_EYE_WORDS = r"\beyes?\b|ඇස්|ඇස|ඇහැ"
+_SKIN_WORDS = r"\brash\b|\bspots?\b|\bskin\b|කුෂ්ඨ|පලු|ලප|බිබිලි|ඇඟ"
 
 
 def _matches(patterns, text):
@@ -160,7 +178,11 @@ def _matches(patterns, text):
         clause = " ".join(clause.split())
         for pattern in patterns:
             match = re.search(pattern, clause)
-            if match and not (_NEG_BEFORE.search(clause[:match.start()]) or _NEG_AFTER.search(clause[match.end():])):
+            if not match:
+                continue
+            after = clause[match.end():]
+            negated_after = _NEG_AFTER.search(after) and not _PERSISTS_AFTER.search(after)
+            if not (_NEG_BEFORE.search(clause[:match.start()]) or negated_after):
                 return True
     return False
 
@@ -177,6 +199,25 @@ def findings_from(payload):
         for finding, patterns in EXTRA_FINDINGS.items():
             if finding not in found and _matches(patterns, text):
                 found.add(finding)
+        # "Red" said in another clause than "eyes" ("ඇස් කසනවා, රතු පාටයි"): the eyes are red
+        # when the eyes are mentioned and that clause is not about the skin.
+        lowered = text.casefold()
+        if "red_eyes" not in found and re.search(_EYE_WORDS, lowered):
+            for clause in _CLAUSES.split(lowered):
+                if re.search(_SKIN_WORDS, clause):
+                    continue
+                if _matches([r"\b(?:red|pink|bloodshot)\b", "රතු"], clause):
+                    found.add("red_eyes")
+                    break
+        # Itching said apart from "eyes" ("ඇස් වලින් වතුර එනවා, කසනවා") is eye itching when the
+        # eyes are mentioned and nothing about the skin was said.
+        if ("itching" in found and "eye_itch" not in found and re.search(_EYE_WORDS, lowered)
+                and not re.search(_SKIN_WORDS, lowered)):
+            found.add("eye_itch")
+        # Same for "water/tears coming" in a clause next to the eyes ("ඇස කසනවා, වතුර එනවා").
+        if ("watery_eyes" not in found and re.search(_EYE_WORDS, lowered) and not re.search(_SKIN_WORDS, lowered)
+                and _matches([r"\bwater(?:y|ing)\b", r"\btears?\b", r"(?:වතුර|කඳුළු)\s*(?:එනවා|ගලනවා|යනවා)"], text)):
+            found.add("watery_eyes")
     named = {code for code, patterns in NAMED.items() if isinstance(text, str) and _matches(patterns, text)}
     return found, named
 
@@ -207,6 +248,12 @@ def ml_probabilities(found):
     return {str(c): float(p) for c, p in zip(artifact["label_encoder"].classes_, probabilities)}
 
 
+def has_hallmark(code, found, named=frozenset()):
+    """True when one of the condition's key-sign combinations was heard, or the condition was named
+    in the conversation ("the child has mumps"); the doctor still confirms the diagnosis."""
+    return code in named or any(h <= found for h in PROFILES[code]["hallmarks"])
+
+
 def score_conditions(found, named):
     """[(code, score, evidence)] for the supported conditions, best first.
 
@@ -215,16 +262,19 @@ def score_conditions(found, named):
     rule_results = _rule_scores(found, named)
     probabilities = ml_probabilities(found) if found else None
     if probabilities is None:
-        return [item for item in rule_results if item[1] >= MIN_SCORE]
-    # Clinical guard: a condition whose hallmark findings are absent cannot lead on probability alone.
+        return [item for item in rule_results if item[1] >= MIN_SCORE or has_hallmark(item[0], found, named)]
+    # Clinical guard: a condition whose hallmark findings are absent cannot lead on probability alone,
+    # and one whose hallmark was heard is never dropped for a low probability.
     ml_results = []
     for code, _, evidence in rule_results:
         probability = probabilities.get(code, 0.0)
-        if not any(h <= found for h in PROFILES[code]["hallmarks"]):
+        hallmark = has_hallmark(code, found, named)
+        if not hallmark:
             probability *= HALLMARK_MISSING
-        ml_results.append((code, round(probability, 4), evidence))
+        if hallmark or probability >= ML_MIN_PROBABILITY:
+            ml_results.append((code, round(probability, 4), evidence))
     ml_results.sort(key=lambda item: -item[1])
-    return [item for item in ml_results if item[1] >= ML_MIN_PROBABILITY]
+    return ml_results
 
 
 def _rule_scores(found, named):
@@ -238,7 +288,7 @@ def _rule_scores(found, named):
         score = sum(weights[f] for f in matched) / sum(weights.values())
         if code in named:
             score = min(1.0, score + NAMED_WEIGHT / sum(weights.values()))
-        if not any(h <= found for h in profile["hallmarks"]):
+        if not has_hallmark(code, found, named):
             score *= HALLMARK_MISSING
         for finding, factor in profile["against"].items():
             if finding in found and finding not in weights:
@@ -310,13 +360,31 @@ def apply_condition_scope(payload):
         "suggested_treatment_categories": payload.get("suggested_treatment_categories") or [],
     }
     alert = _outside_scope_alert(original_primary, ranked[0][1] if ranked else 0.0)
-    if ranked:
-        code, score, evidence = ranked[0]
+    # Only a condition whose hallmark signs were heard can be proposed; non-specific symptoms
+    # (for example fever alone) list the possibilities for the doctor to choose from instead.
+    specific = [item for item in ranked if has_hallmark(item[0], found, named)]
+    if specific:
+        code, score, evidence = specific[0]
         scoped["primary_diagnosis"] = _diagnosis(code, score, evidence, severity)
-        scoped["differential_diagnoses"] = [_diagnosis(c, s, e) for c, s, e in ranked[1:]]
+        scoped["differential_diagnoses"] = [_diagnosis(c, s, e) for c, s, e in ranked if c != code]
         condition = load_formulary()["conditions"][code]
         scoped["recommended_precautions"] = list(condition.get("advice", []))
         scoped["suggested_treatment_categories"] = [c.get("purpose") for c in condition["candidates"] if c.get("purpose")]
+    elif ranked:
+        scoped["primary_diagnosis"] = {
+            "condition_code": "UNCLASSIFIED_OUT_OF_SCOPE",
+            "condition_label": "Symptoms are not specific enough to match a supported condition",
+            "confidence": 0.0,
+            **({"severity_level": severity} if severity else {}),
+            "evidence": [],
+            "clinical_description": "None of the key signs was heard. Choose a possible condition below only after clinical assessment.",
+        }
+        scoped["differential_diagnoses"] = [_diagnosis(c, s, e) for c, s, e in ranked]
+        scoped["recommended_precautions"] = [
+            "Ask about specific signs: cough with body aches, a rash or blisters, jaw swelling, red eyes, diarrhoea or vomiting",
+            "Assess the patient clinically",
+        ]
+        scoped["suggested_treatment_categories"] = []
     else:
         scoped["primary_diagnosis"] = {
             "condition_code": "UNCLASSIFIED_OUT_OF_SCOPE",

@@ -42,6 +42,18 @@ class ConditionScopeTests(SimpleTestCase):
         self.assertEqual(top("කම්මුල ඉදිමිලා, හපනකොට රිදෙනවා")["primary_diagnosis"]["condition_code"], "mumps")
         self.assertEqual(top("පාචනය සහ වමනය තියෙනවා")["primary_diagnosis"]["condition_code"], "viral_gastroenteritis")
 
+    def test_eye_phrases_in_sinhala_and_english(self):
+        for text in ("මගේ ඇස් දෙය හොඳටම රතු වෙලා දනවා මගේ ඇස් හොඳටම රිදෙනවා", "ඇස කසනවා, වතුර එනවා",
+                     "උදේට ඇස් ඇලිලා කබ බැඳිලා", "my eye is pink and gooey", "eyes have been watering and itchy since yesterday"):
+            with self.subTest(text=text):
+                self.assertEqual(top(text)["primary_diagnosis"]["condition_code"], "viral_conjunctivitis")
+
+    def test_symptom_that_does_not_stop_is_not_negated(self):
+        found, _ = findings_from({"transcript_summary": "හොඳටම උණ, කැස්ස නවතින්නේ නෑ"})
+        self.assertIn("cough", found)
+        found, _ = findings_from({"transcript_summary": "කැස්සක් නෑ"})
+        self.assertNotIn("cough", found)
+
     def test_voice_model_symptom_codes_are_used(self):
         result = top("", symptoms=("high_fever", "cough", "muscle_pain"))
         self.assertEqual(result["primary_diagnosis"]["condition_code"], "influenza")
@@ -110,6 +122,15 @@ class ConditionScopeTests(SimpleTestCase):
         # Fever and body aches alone must not make mumps (no jaw swelling) the top result.
         ranked = score_conditions({"fever", "body_aches", "cough"}, set())
         self.assertEqual(ranked[0][0], "influenza")
+
+    def test_non_specific_symptoms_are_not_given_a_condition(self):
+        # Fever alone (or fever with headache) must not be reported as mumps or anything else.
+        for text in ("I have a fever", "මට උණයි", "I have fever and headache"):
+            with self.subTest(text=text):
+                result = top(text)
+                self.assertEqual(result["primary_diagnosis"]["condition_code"], "UNCLASSIFIED_OUT_OF_SCOPE")
+                self.assertIn("not specific", result["primary_diagnosis"]["condition_label"])
+                self.assertTrue(result["differential_diagnoses"], "possible conditions are still listed for the doctor")
 
     def test_scores_are_sorted_and_explained(self):
         ranked = score_conditions({"fever", "rash", "cough", "runny_nose", "red_eyes"}, set())
