@@ -819,15 +819,25 @@ def set_doctor_availability(request):
                 except ValueError:
                     pass
 
-        avail, _ = DoctorLiveAvailability.objects.update_or_create(
-            doctor_id=doctor_id,
-            defaults={
-                'doctor_name': doctor_name,
-                'is_available': is_available,
-                'available_until': until_time,
-                'available_date': datetime.date.today(),
-            }
+        # A new clinic session starts when the doctor goes live after being offline, on a new day,
+        # or after the previous session's end time; adjusting the end time keeps the same session.
+        previous = DoctorLiveAvailability.objects.filter(doctor_id=doctor_id).first()
+        # Clinic times are the doctor's local clock (like available_date / available_until here).
+        now = datetime.datetime.now()
+        session_running = bool(
+            previous and previous.is_available and previous.session_started_at
+            and previous.available_date == now.date()
+            and (previous.available_until is None or now.time() < previous.available_until)
         )
+        defaults = {
+            'doctor_name': doctor_name,
+            'is_available': is_available,
+            'available_until': until_time,
+            'available_date': datetime.date.today(),
+        }
+        if is_available and not session_running:
+            defaults['session_started_at'] = timezone.now()
+        avail, _ = DoctorLiveAvailability.objects.update_or_create(doctor_id=doctor_id, defaults=defaults)
 
         return JsonResponse({
             'message': 'Availability updated successfully',

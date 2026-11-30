@@ -24,23 +24,16 @@ interface Task {
   is_completed?: boolean;
 }
 
-interface PastMedication {
-  name: string;
-  dosage: string;
-  frequency: string;
-  duration: string;
-}
-
-interface PastPrescription {
+/** A patient the doctor prescribed for in the current clinic session (/api/prescription/session-prescriptions/). */
+interface SessionPrescription {
   id: string;
-  date: string;
-  doctor: string;
-  clinic: string;
+  token: string | null;
+  issued_at: string;
   diagnosis: string;
-  medicines: PastMedication[];
-  notes?: string;
-  receiptNumber: string;
+  medicines: { name: string; dosage: string; frequency: string; duration: string }[];
+  patient: { name: string; age_years: number | null; gender: string };
 }
+interface ClinicSession { active: boolean; ends_at: string | null; items: SessionPrescription[] }
 
 interface Patient {
   id: string;
@@ -57,7 +50,6 @@ interface Patient {
   time: string;
   status?: string;
   phone?: string;
-  pastPrescriptions: PastPrescription[];
 }
 
 // One row of /api/doctor/queue/ (accounts.views.get_doctor_queue).
@@ -128,187 +120,6 @@ function ageText(age: number | null) {
   return age == null ? "Age not recorded" : `${age} Yrs`;
 }
 
-const SAMPLE_QUEUE: Patient[] = [
-  {
-    id: "PAT-101",
-    token: "#01",
-    name: "Kasun Perera",
-    age: 34,
-    gender: "Male",
-    bloodGroup: "O+",
-    allergies: ["Penicillin", "Aspirin"],
-    location: "Colombo District (Western Province)",
-    complaint: "High fever (>38.5°C), persistent dry cough, body aches for 3 days.",
-    labHistory: ["FBC (Platelets: 165,000 /μL - Borderline)", "Dengue NS1 Antigen: Negative (Day 2)", "CRP: 18 mg/L"],
-    time: "09:15 AM",
-    pastPrescriptions: [
-      {
-        id: "RX-2026-881",
-        receiptNumber: "REC-0881",
-        date: "14 Aug 2026",
-        doctor: "Dr. Nimal Silva",
-        clinic: "MediTrack Outpatient Clinic",
-        diagnosis: "Acute Bronchitis",
-        medicines: [
-          { name: "Azithromycin 500mg", dosage: "1 Tablet", frequency: "OD (Once daily)", duration: "3 Days" },
-          { name: "Salbutamol Inhaler 100mcg", dosage: "2 Puffs", frequency: "PRN (When needed)", duration: "As required" },
-          { name: "Cetirizine 10mg", dosage: "1 Tablet", frequency: "Nocte (At bedtime)", duration: "5 Days" }
-        ],
-        notes: "Advised chest X-ray if persistent coughing exceeds 10 days. Ensure oral rehydration."
-      },
-      {
-        id: "RX-2026-412",
-        receiptNumber: "REC-0412",
-        date: "02 May 2026",
-        doctor: "Dr. K. Perera",
-        clinic: "General Medical OPD",
-        diagnosis: "Viral Pharyngitis",
-        medicines: [
-          { name: "Paracetamol 500mg", dosage: "2 Tablets", frequency: "TDS (Every 8h)", duration: "3 Days" },
-          { name: "Chlorpheniramine 4mg", dosage: "1 Tablet", frequency: "BD (Twice daily)", duration: "3 Days" }
-        ],
-        notes: "Warm saline gargle 3 times a day. Rest recommended."
-      },
-      {
-        id: "RX-2026-105",
-        receiptNumber: "REC-0105",
-        date: "10 Jan 2026",
-        doctor: "Dr. S. Jayasinghe",
-        clinic: "ENT Specialized Unit",
-        diagnosis: "Seasonal Allergic Rhinitis",
-        medicines: [
-          { name: "Montelukast 10mg", dosage: "1 Tablet", frequency: "Nocte", duration: "14 Days" },
-          { name: "Fluticasone Nasal Spray", dosage: "1 Spray/nostril", frequency: "BD", duration: "1 Month" }
-        ],
-        notes: "Avoid dust allergens and air conditioner draft."
-      }
-    ]
-  },
-  {
-    id: "PAT-102",
-    token: "#02",
-    name: "Nimali Fernando",
-    age: 28,
-    gender: "Female",
-    bloodGroup: "A+",
-    allergies: ["Sulfa Drugs"],
-    location: "Gampaha (Western Province)",
-    complaint: "Throbbing frontal headache, sinus pressure, nasal congestion.",
-    labHistory: ["Past Blood Pressure: 118/76 mmHg", "No chronic conditions recorded"],
-    time: "09:30 AM",
-    pastPrescriptions: [
-      {
-        id: "RX-2026-620",
-        receiptNumber: "REC-0620",
-        date: "20 Jul 2026",
-        doctor: "Dr. R. Silva",
-        clinic: "MediTrack General Clinic",
-        diagnosis: "Acute Frontal Sinusitis",
-        medicines: [
-          { name: "Amoxicillin-Clavulanate 625mg", dosage: "1 Tablet", frequency: "BD (Twice daily)", duration: "5 Days" },
-          { name: "Pseudoephedrine 30mg", dosage: "1 Tablet", frequency: "TDS", duration: "4 Days" }
-        ],
-        notes: "Steam inhalation recommended twice daily."
-      },
-      {
-        id: "RX-2026-190",
-        receiptNumber: "REC-0190",
-        date: "15 Feb 2026",
-        doctor: "Dr. W.G. Dulaksha",
-        clinic: "MediTrack Outpatient Clinic",
-        diagnosis: "Tension Headache",
-        medicines: [
-          { name: "Paracetamol 500mg", dosage: "1-2 Tablets", frequency: "PRN (As needed)", duration: "3 Days" },
-          { name: "Vitamin B-Complex", dosage: "1 Tablet", frequency: "OD", duration: "1 Month" }
-        ],
-        notes: "Improve sleep hygiene and reduce screen exposure."
-      }
-    ]
-  },
-  {
-    id: "PAT-103",
-    token: "#03",
-    name: "Mohamed Rizwan",
-    age: 52,
-    gender: "Male",
-    bloodGroup: "B+",
-    allergies: ["None known"],
-    location: "Kandy (Central Province)",
-    complaint: "Routine Type-2 Diabetes follow up, mild peripheral numbness.",
-    labHistory: ["HbA1c: 7.2% (Last month)", "FBS: 138 mg/dL", "Serum Creatinine: 1.0 mg/dL"],
-    time: "09:45 AM",
-    pastPrescriptions: [
-      {
-        id: "RX-2026-904",
-        receiptNumber: "REC-0904",
-        date: "28 Aug 2026",
-        doctor: "Dr. C. Fernando",
-        clinic: "Endocrine & Diabetes Care Center",
-        diagnosis: "T2DM Regular Review",
-        medicines: [
-          { name: "Metformin 500mg", dosage: "1 Tablet", frequency: "BD (After meals)", duration: "3 Months" },
-          { name: "Glimepiride 1mg", dosage: "1 Tablet", frequency: "Mane (Morning)", duration: "3 Months" }
-        ],
-        notes: "Strict dietary carbohydrate moderation. Fasting lipid profile due next visit."
-      },
-      {
-        id: "RX-2026-550",
-        receiptNumber: "REC-0550",
-        date: "12 Jun 2026",
-        doctor: "Dr. W.G. Dulaksha",
-        clinic: "MediTrack OPD",
-        diagnosis: "Diabetic Neuropathy Early Signs",
-        medicines: [
-          { name: "Pregabalin 50mg", dosage: "1 Capsule", frequency: "Nocte (Night)", duration: "1 Month" },
-          { name: "Methylcobalamin 500mcg", dosage: "1 Tablet", frequency: "OD", duration: "1 Month" }
-        ],
-        notes: "Foot care examination performed. No active ulcers."
-      }
-    ]
-  },
-  {
-    id: "PAT-104",
-    token: "#04",
-    name: "Anusha Kumari",
-    age: 41,
-    gender: "Female",
-    bloodGroup: "AB+",
-    allergies: ["Ibuprofen"],
-    complaint: "Joint stiffness and knee inflammation, worsens in the morning.",
-    labHistory: ["ESR: 32 mm/hr", "Uric Acid: 5.4 mg/dL"],
-    time: "10:00 AM",
-    pastPrescriptions: [
-      {
-        id: "RX-2026-912",
-        receiptNumber: "REC-0912",
-        date: "05 Sep 2026",
-        doctor: "Dr. D. Liyanage",
-        clinic: "Rheumatology & Joint Care",
-        diagnosis: "Osteoarthritis (Bilateral Knees)",
-        medicines: [
-          { name: "Paracetamol 1000mg", dosage: "2 Tablets", frequency: "TDS PRN", duration: "7 Days" },
-          { name: "Glucosamine Sulfate 1500mg", dosage: "1 Sachet", frequency: "OD with water", duration: "2 Months" },
-          { name: "Topical Diclofenac Gel", dosage: "Apply thin layer", frequency: "TDS", duration: "1 Tube" }
-        ],
-        notes: "Avoid high-impact exercises. Daily gentle quadriceps stretches advised."
-      },
-      {
-        id: "RX-2026-380",
-        receiptNumber: "REC-0380",
-        date: "18 Apr 2026",
-        doctor: "Dr. Nimal Silva",
-        clinic: "MediTrack General OPD",
-        diagnosis: "Hyperuricemia Check",
-        medicines: [
-          { name: "Colchicine 0.5mg", dosage: "1 Tablet", frequency: "BD", duration: "3 Days" },
-          { name: "Allopurinol 100mg", dosage: "1 Tablet", frequency: "OD", duration: "1 Month" }
-        ],
-        notes: "Increase water intake to at least 2.5 Liters daily. Reduce red meat."
-      }
-    ]
-  }
-];
-
 export default function ConsultationRoom() {
   const router = useRouter();
 
@@ -319,7 +130,6 @@ export default function ConsultationRoom() {
   const [queue, setQueue] = useState<Patient[]>([]);
   const [queueLoading, setQueueLoading] = useState(false);
   const [currentPatientIndex, setCurrentPatientIndex] = useState(0);
-  const [isUsingDemoQueue, setIsUsingDemoQueue] = useState(false);
   const [queueStats, setQueueStats] = useState<{
     total: number;
     waiting: number;
@@ -330,11 +140,15 @@ export default function ConsultationRoom() {
   const [updatingQueueStatus, setUpdatingQueueStatus] = useState(false);
   const currentPatient = queue[currentPatientIndex] || null;
 
-  // Search filter for past prescription history
+  // Prescription History: patients prescribed for in this clinic session (cleared when it ends).
   const [historySearch, setHistorySearch] = useState("");
-
-  // Selected past receipt for detailed view modal
-  const [selectedReceipt, setSelectedReceipt] = useState<PastPrescription | null>(null);
+  const [session, setSession] = useState<ClinicSession>({ active: false, ends_at: null, items: [] });
+  const [openRxId, setOpenRxId] = useState<string | null>(null);
+  const loadSession = () => {
+    apiRequest("/api/prescription/session-prescriptions/")
+      .then((data: ClinicSession) => setSession(data))
+      .catch(() => {});
+  };
 
   // AI Voice Consultation & OpenAI Whisper ASR State
   const [isListening, setIsListening] = useState(false);
@@ -364,7 +178,7 @@ export default function ConsultationRoom() {
     if (handoffBusy) return;
     setHandoffError("");
     if (!currentPatient?.appointmentId) {
-      setHandoffError("Select a patient from your live consultation queue first. Sample patients cannot be transferred.");
+      setHandoffError("Select a patient from your live consultation queue first.");
       return;
     }
     setHandoffBusy(true);
@@ -500,6 +314,7 @@ export default function ConsultationRoom() {
       alert("Error: " + msg);
     } finally {
       setSavingAvailability(false);
+      loadSession(); // going live starts a new session; going offline clears the history list
     }
   };
   const getTasks = async (customDate?: string, customDocId?: string) => {
@@ -610,10 +425,8 @@ export default function ConsultationRoom() {
           time: item.created_at || "",
           status: item.status,
           phone: item.patient_phone && item.patient_phone !== "N/A" ? item.patient_phone : undefined,
-          pastPrescriptions: [],
         }));
         setQueue(mappedQueue);
-        setIsUsingDemoQueue(false);
         if (data.stats) {
           setQueueStats(data.stats);
         }
@@ -622,45 +435,35 @@ export default function ConsultationRoom() {
           setCurrentPatientIndex(servingIdx);
         } else {
           const firstWaiting = mappedQueue.findIndex((p: Patient) => p.status === "booked");
-          if (firstWaiting !== -1) {
-            setCurrentPatientIndex(firstWaiting);
-          } else {
-            setCurrentPatientIndex(0);
-          }
+          // Everyone is done: no patient is selected (finished ones are in Prescription History).
+          setCurrentPatientIndex(firstWaiting);
         }
       } else {
         setQueue([]);
-        setIsUsingDemoQueue(false);
         setQueueStats({ total: 0, waiting: 0, serving: 0, completed: 0, now_serving_token: null });
       }
     } catch (e) {
       console.warn("Failed to load doctor queue:", e);
     } finally {
       setQueueLoading(false);
+      loadSession();
     }
   };
 
   // Call / Serve Patient
   const handleCallPatient = async (targetPatient?: Patient) => {
     const p = targetPatient || queue[currentPatientIndex];
-    if (!p) return;
+    if (!p?.appointmentId) return;
     setUpdatingQueueStatus(true);
     try {
-      if (p.appointmentId) {
-        await apiRequest("/api/appointments/update-status/", {
-          method: "POST",
-          body: JSON.stringify({
-            appointment_id: p.appointmentId,
-            status: "serving",
-          }),
-        });
-        await fetchDoctorQueue();
-      } else {
-        // Demo queue mode
-        setQueue((prev) =>
-          prev.map((item, idx) => (idx === currentPatientIndex ? { ...item, status: "serving" } : item))
-        );
-      }
+      await apiRequest("/api/appointments/update-status/", {
+        method: "POST",
+        body: JSON.stringify({
+          appointment_id: p.appointmentId,
+          status: "serving",
+        }),
+      });
+      await fetchDoctorQueue();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to update queue status";
       alert("Error: " + msg);
@@ -672,25 +475,17 @@ export default function ConsultationRoom() {
   // Complete Consultation
   const handleCompleteConsultation = async () => {
     const p = queue[currentPatientIndex];
-    if (!p) return;
+    if (!p?.appointmentId) return;
     setUpdatingQueueStatus(true);
     try {
-      if (p.appointmentId) {
-        await apiRequest("/api/appointments/update-status/", {
-          method: "POST",
-          body: JSON.stringify({
-            appointment_id: p.appointmentId,
-            status: "completed",
-          }),
-        });
-        await fetchDoctorQueue();
-      } else {
-        // Demo queue mode
-        setQueue((prev) =>
-          prev.map((item, idx) => (idx === currentPatientIndex ? { ...item, status: "completed" } : item))
-        );
-        handleNextPatient();
-      }
+      await apiRequest("/api/appointments/update-status/", {
+        method: "POST",
+        body: JSON.stringify({
+          appointment_id: p.appointmentId,
+          status: "completed",
+        }),
+      });
+      await fetchDoctorQueue();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to complete consultation";
       alert("Error: " + msg);
@@ -715,6 +510,15 @@ export default function ConsultationRoom() {
     // Runs once on mount; the loaders read the date passed in, not later state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep Prescription History in step with the clinic session: it empties when the session ends.
+  useEffect(() => {
+    if (!doctorId) return;
+    const interval = window.setInterval(loadSession, 30000);
+    const onFocus = () => loadSession();
+    window.addEventListener("focus", onFocus);
+    return () => { window.clearInterval(interval); window.removeEventListener("focus", onFocus); };
+  }, [doctorId]);
 
   // Changing the date reloads that day's tasks and queue (in the handler, not an effect).
   const changeTaskDate = (date: string) => {
@@ -741,15 +545,11 @@ export default function ConsultationRoom() {
       setIsListening(false);
       setTranscript("");
       setAiAnalysis(null);
-      setHistorySearch("");
-      setSelectedReceipt(null);
     } else if (currentPatientIndex < queue.length - 1) {
       setCurrentPatientIndex((prev) => prev + 1);
       setIsListening(false);
       setTranscript("");
       setAiAnalysis(null);
-      setHistorySearch("");
-      setSelectedReceipt(null);
     } else {
       alert("All queued patients for this session have been completed!");
     }
@@ -996,12 +796,12 @@ export default function ConsultationRoom() {
     await handleAnalyzeVoiceConsultationWithText(transcript);
   };
 
-  // Filter past prescriptions based on search input
-  const filteredPastPrescriptions = (currentPatient?.pastPrescriptions || []).filter((rx) =>
-    (rx.diagnosis || "").toLowerCase().includes(historySearch.toLowerCase()) ||
-    (rx.doctor || "").toLowerCase().includes(historySearch.toLowerCase()) ||
-    (rx.medicines || []).some((m) => (m.name || "").toLowerCase().includes(historySearch.toLowerCase()))
-  );
+  // Search this session's prescriptions (patient, token, diagnosis or medicine).
+  const query = historySearch.trim().toLowerCase();
+  const sessionHistory = session.items.filter((rx) => !query || [rx.patient.name, rx.token ?? "", rx.diagnosis, ...rx.medicines.map((m) => m.name)]
+    .some((value) => value.toLowerCase().includes(query)));
+  // Patients who are done (prescription sent) leave the queue and appear in Prescription History.
+  const activeQueue = queue.map((p, idx) => ({ p, idx })).filter(({ p }) => p.status !== "completed");
 
   return (
     <div className="flex flex-1 flex-col text-slate-900">
@@ -1075,15 +875,9 @@ export default function ConsultationRoom() {
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${queueLoading ? "animate-spin text-purple-600" : ""}`} />
                   </button>
-                  {isUsingDemoQueue ? (
-                    <span className="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">
-                      Demo Mode
-                    </span>
-                  ) : (
-                    <span className="text-xs font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
-                      Live ({queue.length})
-                    </span>
-                  )}
+                  <span className="text-xs font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
+                    Live ({queue.length})
+                  </span>
                 </div>
               </div>
 
@@ -1189,28 +983,19 @@ export default function ConsultationRoom() {
               <div className="space-y-2.5 pt-2 border-t border-slate-100">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Queue Timeline</div>
                 
-                {queue.length === 0 ? (
+                {activeQueue.length === 0 ? (
                   <div className="p-6 text-center bg-slate-50 border border-slate-200/80 rounded-2xl text-xs text-slate-500 space-y-2">
                     <Users className="w-7 h-7 text-purple-400 mx-auto" />
-                    <p className="font-bold text-slate-800">No Patients in Queue</p>
+                    <p className="font-bold text-slate-800">{queue.length ? "Everyone has been seen" : "No Patients in Queue"}</p>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      No appointments booked for this date yet. Bookings from the Patient Portal or Mobile App will automatically flow here!
+                      {queue.length
+                        ? "Patients you prescribed for are listed in Prescription History below."
+                        : "No appointments booked for today yet. Patients who book from the Patient Portal appear here automatically."}
                     </p>
-                    <button
-                      onClick={() => {
-                        setQueue(SAMPLE_QUEUE);
-                        setIsUsingDemoQueue(true);
-                        setCurrentPatientIndex(0);
-                      }}
-                      className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-purple-700 hover:text-purple-900 bg-purple-50 px-3 py-1.5 rounded-xl border border-purple-200 cursor-pointer transition-all"
-                    >
-                      <span>Load Demo Queue Preview</span>
-                      <ChevronRight className="w-3 h-3" />
-                    </button>
                   </div>
                 ) : (
                   <div className="space-y-2 max-h-[550px] overflow-y-auto pr-1">
-                    {queue.map((p, idx) => {
+                    {activeQueue.map(({ p, idx }) => {
                       const isActive = idx === currentPatientIndex;
                       const isServing = p.status === "serving";
                       const isCompleted = p.status === "completed";
@@ -1218,10 +1003,7 @@ export default function ConsultationRoom() {
                       return (
                         <div
                           key={p.id}
-                          onClick={() => {
-                            setCurrentPatientIndex(idx);
-                            setSelectedReceipt(null);
-                          }}
+                          onClick={() => setCurrentPatientIndex(idx)}
                           className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
                             isActive
                               ? "bg-purple-50/80 border-purple-300 shadow-sm"
@@ -1424,122 +1206,93 @@ export default function ConsultationRoom() {
           )}
 
 
-          {/* Past prescriptions for the patient in front of the doctor (below the queue). */}
-          <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4 flex flex-col justify-between">
-            
-            <div className="space-y-4">
-              {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
-                    <History className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
-                      Prescription History
-                    </h3>
-                    <p className="text-[10px] text-slate-500">
-                      Past receipts & medications for {currentPatient?.name}
-                    </p>
-                  </div>
+          {/* Prescription History: patients prescribed for in this clinic session. A patient moves here
+              when their prescription is approved and sent; the list clears when the session ends. */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
+                  <History className="w-4 h-4" />
                 </div>
-                <span className="text-[10px] font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
-                  {currentPatient?.pastPrescriptions.length || 0} Records
-                </span>
+                <div>
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">Prescription History</h3>
+                  <p className="text-[10px] text-slate-500">
+                    {session.active
+                      ? `This clinic session${session.ends_at ? ` · clears at ${session.ends_at}` : ""}`
+                      : "Shown while your clinic session is live"}
+                  </p>
+                </div>
               </div>
+              <span className="text-[10px] font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
+                {session.items.length} {session.items.length === 1 ? "patient" : "patients"}
+              </span>
+            </div>
 
-              {/* Search in Past Prescriptions */}
+            {session.items.length > 0 && (
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search past medicine, diagnosis..."
+                  placeholder="Search patient, token, diagnosis or medicine..."
                   value={historySearch}
                   onChange={(e) => setHistorySearch(e.target.value)}
                   className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-purple-600"
                 />
               </div>
+            )}
 
-              {/* Past Prescriptions Timeline / Receipt List */}
-              <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-                {filteredPastPrescriptions.length === 0 ? (
-                  <div className="py-12 text-center text-slate-400 text-xs">
-                    <History className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    <p className="font-semibold text-slate-500">No past prescription history found.</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5">Previous treatment records will appear here.</p>
-                  </div>
-                ) : (
-                  filteredPastPrescriptions.map((rx) => {
-                    const isSelected = selectedReceipt?.id === rx.id;
-
-                    return (
-                      <div
-                        key={rx.id}
-                        onClick={() => setSelectedReceipt(isSelected ? null : rx)}
-                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer space-y-2.5 ${
-                          isSelected
-                            ? "bg-purple-50/70 border-purple-300 shadow-sm"
-                            : "bg-slate-50/70 hover:bg-slate-100/70 border-slate-200"
-                        }`}
-                      >
-                        {/* Receipt Top: Date, Receipt ID, Diagnosis Badge */}
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <Calendar className="w-3 h-3 text-purple-600" />
-                              <span className="text-xs font-bold text-slate-900">{rx.date}</span>
-                              <span className="text-[10px] font-mono text-slate-400">({rx.receiptNumber})</span>
-                            </div>
-                            <span className="text-[11px] text-slate-500 font-medium block mt-0.5">
-                              {rx.doctor} &bull; {rx.clinic}
-                            </span>
-                          </div>
-
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 uppercase tracking-wide shrink-0">
-                            {rx.diagnosis}
+            <div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+              {sessionHistory.length === 0 ? (
+                <div className="py-10 text-center text-xs">
+                  <History className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                  <p className="font-semibold text-slate-500">
+                    {!session.active ? "No clinic session running" : session.items.length ? "No match for your search" : "No prescriptions yet in this session"}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    {!session.active
+                      ? "Go live to start a session. The list clears when the session ends."
+                      : "When you approve a patient's prescription, they move here from the queue."}
+                  </p>
+                </div>
+              ) : (
+                sessionHistory.map((rx) => {
+                  const open = openRxId === rx.id;
+                  return (
+                    <div key={rx.id} className={`rounded-2xl border transition-all ${open ? "bg-purple-50/60 border-purple-300" : "bg-slate-50/70 border-slate-200 hover:bg-slate-100/70"}`}>
+                      <button type="button" onClick={() => setOpenRxId(open ? null : rx.id)} aria-expanded={open}
+                        className="w-full flex items-center gap-3 p-3 text-left">
+                        <span className="text-xs font-black px-2 py-1 rounded-xl bg-slate-200 text-slate-700 shrink-0">{rx.token ?? "—"}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-bold text-slate-900">{rx.patient.name}</span>
+                          <span className="block text-[10px] text-slate-500">
+                            {new Date(rx.issued_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · {rx.medicines.length} medicine{rx.medicines.length === 1 ? "" : "s"}
                           </span>
-                        </div>
-
-                        {/* Prescribed Medicines List */}
-                        <div className="space-y-1.5 pt-2 border-t border-slate-200/60">
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0 flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> {rx.diagnosis}
+                        </span>
+                      </button>
+                      {open && (
+                        <div className="space-y-1.5 border-t border-slate-200/60 px-3 pb-3 pt-2">
                           {rx.medicines.map((med, mIdx) => (
-                            <div key={mIdx} className="flex justify-between items-center text-xs bg-white p-2 rounded-xl border border-slate-200/50">
-                              <div className="flex items-center gap-1.5">
+                            <div key={mIdx} className="flex justify-between items-center gap-2 text-xs bg-white p-2 rounded-xl border border-slate-200/50">
+                              <span className="flex items-center gap-1.5 min-w-0">
                                 <Pill className="w-3 h-3 text-purple-600 shrink-0" />
-                                <span className="font-bold text-slate-800 text-[11px]">{med.name}</span>
-                              </div>
-                              <div className="text-right">
+                                <span className="font-bold text-slate-800 text-[11px] truncate">{med.name}</span>
+                              </span>
+                              <span className="text-right shrink-0">
                                 <span className="text-[10px] text-slate-600 font-mono font-semibold block">{med.dosage}</span>
-                                <span className="text-[9px] text-slate-400 block">{med.frequency}</span>
-                              </div>
+                                <span className="text-[9px] text-slate-400 block">{[med.frequency, med.duration].filter(Boolean).join(" · ")}</span>
+                              </span>
                             </div>
                           ))}
                         </div>
-
-                        {/* Doctor's Past Notes if present */}
-                        {rx.notes && (
-                          <p className="text-[10px] text-slate-600 italic bg-white/80 p-2 rounded-xl border border-slate-200/40">
-                            &ldquo;{rx.notes}&rdquo;
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
-
-            {/* Quick Practice Tip Box */}
-            <div className="pt-3 border-t border-slate-100">
-              <div className="p-3 bg-purple-50/60 border border-purple-100 rounded-2xl flex items-start gap-2.5">
-                <ShieldAlert className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
-                <p className="text-[11px] text-slate-600 leading-snug">
-                  <strong>Clinical Safety Note:</strong> Verify patient antibiotic sensitivity against previous responses prior to prescribing.
-                </p>
-              </div>
-            </div>
-
           </div>
         </div>
 

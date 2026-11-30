@@ -2,7 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .experimental_ml import ExperimentalMLView
 from .issued_prescriptions import (
-    DoctorIssuedPrescriptionsView, IssuePrescriptionView, MyHealthProfileView, MyPrescriptionsView,
+    ClinicSessionPrescriptionsView, DoctorIssuedPrescriptionsView, IssuePrescriptionView, MyHealthProfileView, MyPrescriptionsView,
 )
 from .views import (
     AdminAssignmentViewSet,
@@ -29,6 +29,7 @@ urlpatterns = [
     path('consultations/<uuid:consultation_id>/issue/', IssuePrescriptionView.as_view(), name='issue-prescription'),
     path('my-prescriptions/', MyPrescriptionsView.as_view(), name='my-prescriptions'),
     path('issued-prescriptions/', DoctorIssuedPrescriptionsView.as_view(), name='issued-prescriptions'),
+    path('session-prescriptions/', ClinicSessionPrescriptionsView.as_view(), name='session-prescriptions'),
     path('my-health-profile/', MyHealthProfileView.as_view(), name='my-health-profile'),
     path('component-1/results/', Component1ResultView.as_view(), name='component1-result'),
     path('', include(router.urls)),

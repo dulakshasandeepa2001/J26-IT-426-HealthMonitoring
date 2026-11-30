@@ -5,6 +5,9 @@ and the patient sees and downloads it from their own portal. Revising or rejecti
 withdraws it, so the patient only ever sees the current approved version.
 """
 
+import datetime
+import re
+
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -16,6 +19,9 @@ from rest_framework.views import APIView
 from .access import IsApprovedDoctor, IsApprovedPatient, assigned_patients
 from .models import IssuedPrescription, PrescriptionContextConsultation, PrescriptionContextDiagnosisconfirmation
 from .patient_data import patient_age
+
+# Visit reason written by ConsultationViewSet.from_appointment: "Live queue appointment #12 (#03)".
+APPOINTMENT_REASON = re.compile(r'Live queue appointment #(\d+)\b')
 
 
 class IssuedMedicineSerializer(serializers.Serializer):
@@ -99,12 +105,70 @@ class IssuePrescriptionView(SessionView):
                     'status': 'issued', 'issued_at': timezone.now(),
                 },
             )
+            # The patient has their prescription: their queue appointment is done.
+            set_appointment_status(visit, request.user, 'completed')
         return Response(issued_payload(item), status=201)
 
     def delete(self, request, consultation_id):
         visit = self._visit(request, consultation_id)
-        IssuedPrescription.objects.filter(consultation=visit).update(status='withdrawn', updated_at=timezone.now())
+        with transaction.atomic():
+            IssuedPrescription.objects.filter(consultation=visit).update(status='withdrawn', updated_at=timezone.now())
+            # Being revised: the patient is back in consultation until it is approved again.
+            set_appointment_status(visit, request.user, 'serving', only_from='completed')
         return Response(status=204)
+
+
+def appointment_for(visit, doctor):
+    """The live-queue appointment a visit was opened from (consultations.from_appointment), or None."""
+    from accounts.models import Appointment
+    match = APPOINTMENT_REASON.match(visit.reason or '')
+    if not match or not (doctor.doctorID or '').strip():
+        return None
+    return Appointment.objects.filter(pk=int(match.group(1)), doctor_id=doctor.doctorID.strip()).first()
+
+
+def set_appointment_status(visit, doctor, status, only_from=None):
+    appointment = appointment_for(visit, doctor)
+    if appointment is None or appointment.status == 'cancelled' or (only_from and appointment.status != only_from):
+        return
+    appointment.status = status
+    appointment.save(update_fields=['status', 'updated_at'])
+
+
+class ClinicSessionPrescriptionsView(SessionView):
+    """Patients the doctor prescribed for in the current clinic session, newest first.
+
+    A session runs from when the doctor went live until their available-until time (or until they go
+    offline). When it ends the list is empty, so the Consultation Room starts clean next time."""
+    permission_classes = [IsApprovedDoctor]
+
+    def get(self, request):
+        from accounts.models import DoctorLiveAvailability
+        doctor_code = (request.user.doctorID or '').strip()
+        live = DoctorLiveAvailability.objects.filter(doctor_id=doctor_code).first() if doctor_code else None
+        # available_date / available_until are the doctor's local clock (accounts.views.set_doctor_availability).
+        now = datetime.datetime.now()
+        active = bool(
+            live and live.is_available and live.available_date == now.date()
+            and (live.available_until is None or now.time() < live.available_until)
+        )
+        if not active:
+            return Response({'active': False, 'started_at': None, 'ends_at': None, 'items': []})
+        if live.session_started_at is None:
+            # Went live before session start times were recorded: the session began today.
+            live.session_started_at = datetime.datetime.combine(now.date(), datetime.time.min).astimezone()  # local midnight
+            live.save(update_fields=['session_started_at'])
+        items = IssuedPrescription.objects.select_related('doctor', 'patient', 'consultation').filter(
+            doctor=request.user, status='issued', issued_at__gte=live.session_started_at,
+        ).order_by('-issued_at')
+        rows = []
+        for item in items:
+            appointment = appointment_for(item.consultation, request.user)
+            rows.append({**issued_payload(item), 'token': appointment.token_label if appointment else None})
+        return Response({
+            'active': True, 'started_at': live.session_started_at.isoformat(),
+            'ends_at': live.available_until.strftime('%H:%M') if live.available_until else None, 'items': rows,
+        })
 
 
 class DoctorIssuedPrescriptionsView(SessionView):

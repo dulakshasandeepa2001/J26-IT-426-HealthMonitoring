@@ -84,6 +84,62 @@ class IssuedPrescriptionTests(TestCase):
         self.assertEqual(self.client_for(self.other_doctor).get('/api/prescription/issued-prescriptions/').json(), [])
         self.assertEqual(self.client_for(self.patient).get('/api/prescription/issued-prescriptions/').status_code, 403)
 
+    def queue_visit(self):
+        """A visit opened from the doctor's live queue, as the Consultation Room does it."""
+        from accounts.models import Appointment
+        self.doctor.doctorID = 'DOC-7001'
+        self.doctor.save(update_fields=['doctorID'])
+        appointment = Appointment.objects.create(patient=self.patient, doctor_id='DOC-7001', doctor_name='Dr. Test',
+                                                 appointment_date=date.today(), token_number=3, token_label='#03', status='serving')
+        visit = Consultation.objects.create(doctor=self.doctor, patient=self.patient,
+                                            reason=f'Live queue appointment #{appointment.pk} (#03)')
+        Diagnosis.objects.create(consultation=visit, doctor=self.doctor, condition_code='influenza', condition_label='Influenza')
+        return appointment, visit
+
+    def go_live(self, until='23:59'):
+        client = self.client_for(self.doctor)
+        client.post('/api/doctor/set-availability/', {'doctor_id': 'DOC-7001', 'doctor_name': 'Dr. Test',
+                                                      'is_available': True, 'available_until': until}, format='json')
+        return client
+
+    def test_issuing_completes_the_queue_appointment_and_revising_reopens_it(self):
+        appointment, visit = self.queue_visit()
+        url = f'/api/prescription/consultations/{visit.pk}/issue/'
+        client = self.client_for(self.doctor)
+        self.assertEqual(client.post(url, {'medicines': MEDICINES}, format='json').status_code, 201)
+        appointment.refresh_from_db()
+        self.assertEqual(appointment.status, 'completed')
+        client.delete(url)
+        appointment.refresh_from_db()
+        self.assertEqual(appointment.status, 'serving')
+
+    def test_session_list_shows_this_sessions_patients_and_clears_when_it_ends(self):
+        from accounts.models import DoctorLiveAvailability
+        _, visit = self.queue_visit()
+        client = self.go_live()
+        client.post(f'/api/prescription/consultations/{visit.pk}/issue/', {'medicines': MEDICINES}, format='json')
+        session = client.get('/api/prescription/session-prescriptions/').json()
+        self.assertTrue(session['active'])
+        self.assertEqual([(row['token'], row['diagnosis']) for row in session['items']], [('#03', 'Influenza')])
+        # Going offline ends the session: the list is cleared.
+        client.post('/api/doctor/set-availability/', {'doctor_id': 'DOC-7001', 'is_available': False}, format='json')
+        self.assertEqual(client.get('/api/prescription/session-prescriptions/').json(), {
+            'active': False, 'started_at': None, 'ends_at': None, 'items': []})
+        # A new session starts empty; earlier prescriptions are not shown again.
+        DoctorLiveAvailability.objects.filter(doctor_id='DOC-7001').update(session_started_at=None)
+        self.go_live()
+        self.assertEqual(client.get('/api/prescription/session-prescriptions/').json()['items'], [])
+
+    def test_session_started_before_start_times_were_recorded_counts_from_today(self):
+        from accounts.models import DoctorLiveAvailability
+        _, visit = self.queue_visit()
+        client = self.go_live()
+        DoctorLiveAvailability.objects.filter(doctor_id='DOC-7001').update(session_started_at=None)
+        client.post(f'/api/prescription/consultations/{visit.pk}/issue/', {'medicines': MEDICINES}, format='json')
+        session = client.get('/api/prescription/session-prescriptions/').json()
+        self.assertTrue(session['active'])
+        self.assertEqual(len(session['items']), 1)
+
     def test_patient_health_profile_shows_only_their_own_data(self):
         profile = self.client_for(self.patient).get('/api/prescription/my-health-profile/').json()
         self.assertEqual(profile['gender'], 'female')

@@ -157,6 +157,9 @@ class DoctorLiveAvailability(models.Model):
     is_available = models.BooleanField(default=False)
     available_until = models.TimeField(blank=True, null=True)
     available_date = models.DateField(default=datetime.date.today)
+    # When the current clinic session began (set when the doctor goes live). The Consultation Room
+    # lists the patients prescribed for since then, and clears the list when the session ends.
+    session_started_at = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

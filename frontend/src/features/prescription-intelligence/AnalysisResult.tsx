@@ -1,43 +1,25 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import {
-  FlaskConical,
   RefreshCw,
   Sparkles,
   Stethoscope,
   Check,
   AlertTriangle,
   HeartPulse,
-  Loader2,
 } from "lucide-react";
 import type { usePrescription } from "./usePrescription";
 import {
   conditionLabel,
-  HANDOFF_CONDITIONS,
   readComponent1Payload,
   symptomDuration,
-  type DemoScenario,
   type Member1Details
 } from "./analysisData";
-import { buttonStyle, controlStyle, Unavailable } from "./PageFrame";
+import { buttonStyle, Unavailable } from "./PageFrame";
 import { Member1Report } from "./Member1Report";
 import { analysisRecordLabel } from "@/lib/productLanguage";
 
-const QUICK_SCENARIOS: { label: string; value: DemoScenario; icon: string }[] = [
-  { label: "Voice Demo · Flu A", value: "member1_influenza", icon: "🎙️" },
-  { label: "Influenza", value: "influenza", icon: "🤒" },
-  { label: "Chickenpox", value: "chickenpox", icon: "🔴" },
-  { label: "Conjunctivitis", value: "member1_v21_viral_conjunctivitis", icon: "👁️" },
-  { label: "Gastroenteritis", value: "member1_v21_viral_gastroenteritis", icon: "🤢" },
-  { label: "Mumps", value: "member1_v21_mumps", icon: "🟣" },
-  { label: "Measles", value: "member1_v21_measles", icon: "🔴" }
-];
-
 export function AnalysisResult({ rx }: { rx: ReturnType<typeof usePrescription> }) {
-  const [scenario, setScenario] = useState<DemoScenario | "">("");
-  const [showScenarioPicker, setShowScenarioPicker] = useState(false);
-
   const analysis = rx.activeAnalysis;
   const parsed = analysis ? readComponent1Payload(analysis.payload) : null;
   const linked =
@@ -48,20 +30,6 @@ export function AnalysisResult({ rx }: { rx: ReturnType<typeof usePrescription> 
 
   // Also check if payload has member1 directly
   const rawMember1 = (analysis?.payload?.member1 as Member1Details | undefined) || parsed?.member1;
-
-  async function load(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (scenario) {
-      await rx.loadDemo(scenario);
-      setShowScenarioPicker(false);
-    }
-  }
-
-  async function loadDirect(scen: DemoScenario) {
-    setScenario(scen);
-    await rx.loadDemo(scen);
-    setShowScenarioPicker(false);
-  }
 
   // Top candidate for non-member1 payloads
   const topCandidate = parsed?.condition_candidates?.length
@@ -75,117 +43,6 @@ export function AnalysisResult({ rx }: { rx: ReturnType<typeof usePrescription> 
 
   return (
     <div className="space-y-4">
-      {/* ── Demo Scenario Switcher Banner (when active) ── */}
-      {rx.activeConsultation?.is_demo && analysis && !rx.diagnosisConfirmed && (
-        <div className="flex items-center justify-between rounded-xl border border-indigo-200/80 bg-indigo-50/60 px-3.5 py-2 text-xs text-indigo-900">
-          <div className="flex items-center gap-2">
-            <FlaskConical className="h-3.5 w-3.5 text-indigo-600" />
-            <span className="font-semibold">Interactive Demo Mode</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowScenarioPicker((prev) => !prev)}
-            className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-white px-2.5 py-1 text-[11px] font-bold text-indigo-700 shadow-2xs hover:bg-indigo-50"
-          >
-            <RefreshCw className="h-3 w-3" />
-            {showScenarioPicker ? "Hide Scenarios" : "Switch Scenario"}
-          </button>
-        </div>
-      )}
-
-      {/* ── Scenario Selection Form ── */}
-      {rx.activeConsultation?.is_demo && (!analysis || showScenarioPicker) && (
-        <form
-          onSubmit={load}
-          className="space-y-3.5 rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/90 via-purple-50/50 to-white p-4 shadow-xs"
-        >
-          <div className="flex items-center justify-between">
-            <p className="flex items-center gap-2 text-xs font-bold text-indigo-950">
-              <FlaskConical className="h-4 w-4 text-purple-600" aria-hidden="true" />
-              Load Clinical Voice &amp; Diagnosis Scenario
-            </p>
-            <span className="rounded-full border border-purple-200 bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-700">
-              Interactive Testbench
-            </span>
-          </div>
-          <p className="text-xs leading-relaxed text-slate-600">
-            Pick a simulated voice encounter to test AI transcription, entity extraction, safety filtering, and ranking.
-          </p>
-
-          {/* Quick Scenario Pills */}
-          <div>
-            <p className="mb-1.5 text-[11px] font-semibold text-slate-700">Quick-load condition:</p>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_SCENARIOS.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  disabled={rx.loading || rx.diagnosisConfirmed}
-                  onClick={() => loadDirect(item.value)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-all ${
-                    scenario === item.value
-                      ? "border-purple-600 bg-purple-600 text-white shadow-2xs"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-purple-300 hover:bg-purple-50"
-                  }`}
-                >
-                  <span>{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="pt-1">
-            <label htmlFor="demo-scenario" className="block text-xs font-semibold text-slate-700">
-              All available scenarios
-            </label>
-            <select
-              id="demo-scenario"
-              className={controlStyle}
-              value={scenario}
-              disabled={rx.loading || rx.diagnosisConfirmed}
-              onChange={(event) => setScenario(event.target.value as DemoScenario | "")}
-            >
-              <option value="">Select an analysis scenario</option>
-              <option value="influenza">Influenza</option>
-              <option value="chickenpox">Chickenpox</option>
-              <option value="member1_influenza">Influenza — voice analysis</option>
-              {HANDOFF_CONDITIONS.map((code) => (
-                <option key={code} value={`member1_v21_${code}`}>
-                  Clinical analysis — {conditionLabel(code)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="submit"
-              className={`${buttonStyle} bg-purple-600 text-white hover:bg-purple-700 hover:text-white`}
-              disabled={rx.loading || rx.diagnosisConfirmed || !scenario}
-            >
-              {rx.loading ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Loading scenario...
-                </>
-              ) : (
-                <>
-                  <FlaskConical className="h-3.5 w-3.5" />
-                  Load analysis
-                </>
-              )}
-            </button>
-          </div>
-
-          {rx.diagnosisConfirmed && (
-            <p className="text-xs font-semibold text-amber-800">
-              Diagnosis is already confirmed. Start a new research visit to load another analysis.
-            </p>
-          )}
-        </form>
-      )}
-
       {/* ── Empty State ── */}
       {!analysis ? (
         <Unavailable title="Structured voice-analysis result unavailable">
