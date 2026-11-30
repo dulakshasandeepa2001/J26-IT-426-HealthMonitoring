@@ -77,9 +77,9 @@ export function EncounterSelector({ rx, allowManualVisit = true, handoffOnly = f
     if (!rx.activePatient || !rx.activeConsultation) {
       return (
         <Unavailable title="No patient opened yet">
-          Open the Doctor Dashboard, call a patient from your live consultation queue, run the voice analysis and press
+          Open the Consultation Room, call a patient from your live consultation queue, run the voice analysis and press
           {" "}&quot;Accept &amp; Proceed to Prescription Workspace&quot;. That patient&apos;s details are filled in here automatically.
-          {" "}<Link href="/doctor/dashboard" className="font-bold text-purple-700 underline">Go to Doctor Dashboard</Link>
+          {" "}<Link href="/doctor/consultation-room" className="font-bold text-purple-700 underline">Go to the Consultation Room</Link>
         </Unavailable>
       );
     }

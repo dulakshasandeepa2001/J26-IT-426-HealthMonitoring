@@ -9,7 +9,6 @@ import {
   CheckCircle2, 
   AlertCircle, 
   ArrowRight, 
-  User, 
   Stethoscope, 
   ShieldCheck, 
   TrendingUp, 

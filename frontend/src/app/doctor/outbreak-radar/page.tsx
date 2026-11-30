@@ -5,15 +5,8 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import { 
   Radio, 
-  TrendingUp, 
-  AlertTriangle, 
   MapPin, 
-  Calendar, 
-  ShieldAlert, 
-  Activity, 
   BarChart3, 
-  Users, 
-  Filter,
   ArrowUpRight,
   ArrowDownRight,
   Info

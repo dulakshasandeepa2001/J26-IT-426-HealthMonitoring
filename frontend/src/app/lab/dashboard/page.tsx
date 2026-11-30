@@ -1,35 +1,42 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { logoutUser } from "@/lib/api";
+import { getSession, logoutUser } from "@/lib/api";
 import {
   FlaskConical,
-  Activity,
   ClipboardList,
   CheckCircle2,
   Clock,
   AlertTriangle,
   Search,
-  Filter,
   Plus,
   LogOut,
   Building2,
   ShieldCheck,
-  User,
-  FileText,
   Printer,
   X,
-  ChevronDown,
-  ArrowUpDown,
-  Calendar,
   Sparkles,
   Microscope,
   Stethoscope,
   Eye,
-  Check
 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+
+// Lab records are kept in this browser's localStorage; React reads them as an external store.
+const LAB_RECORDS_KEY = "meditrack_lab_records";
+const recordsListeners = new Set<() => void>();
+function subscribeRecords(listener: () => void) {
+  recordsListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => { recordsListeners.delete(listener); window.removeEventListener("storage", listener); };
+}
+function readStoredRecords() {
+  return localStorage.getItem(LAB_RECORDS_KEY);
+}
+function notifyRecordsChanged() {
+  recordsListeners.forEach((listener) => listener());
+}
 
 interface LabUser {
   username: string;
@@ -150,7 +157,12 @@ const INITIAL_TEST_RECORDS: TestRecord[] = [
 export default function LabDashboard() {
   const router = useRouter();
   const [user, setUser] = useState<LabUser | null>(null);
-  const [testRecords, setTestRecords] = useState<TestRecord[]>(INITIAL_TEST_RECORDS);
+  // Records saved in this browser (read as an external store, so no state copy is set in an effect).
+  const storedRecords = useSyncExternalStore(subscribeRecords, readStoredRecords, () => null);
+  const testRecords = useMemo<TestRecord[]>(() => {
+    if (!storedRecords) return INITIAL_TEST_RECORDS;
+    try { return JSON.parse(storedRecords); } catch { return INITIAL_TEST_RECORDS; }
+  }, [storedRecords]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedStatus, setSelectedStatus] = useState<string>("All");
@@ -173,31 +185,24 @@ export default function LabDashboard() {
   const [newStatus, setNewStatus] = useState<TestRecord["status"]>("Pending");
   const [newNotes, setNewNotes] = useState("");
 
+  // The signed-in lab account comes from the server session.
   useEffect(() => {
-    const storedUser = localStorage.getItem("meditrack_user");
-    if (storedUser) {
-      try {
-        const parsed = JSON.parse(storedUser);
-        setUser(parsed);
-      } catch {
-        // If parsing fails
+    let active = true;
+    getSession().then(({ user: sessionUser }) => {
+      if (active && sessionUser) {
+        setUser({
+          username: sessionUser.username, role: sessionUser.role,
+          lab_name: sessionUser.lab_name ?? undefined, license_id: sessionUser.license_id ?? undefined,
+          lab_address: sessionUser.lab_address ?? undefined,
+        });
       }
-    }
-
-    // Load persisted lab records if any
-    const savedRecords = localStorage.getItem("meditrack_lab_records");
-    if (savedRecords) {
-      try {
-        setTestRecords(JSON.parse(savedRecords));
-      } catch {
-        // Fallback to initial
-      }
-    }
+    }).catch((err: unknown) => console.warn("Could not load the lab session:", err));
+    return () => { active = false; };
   }, []);
 
   const saveRecordsToStorage = (updated: TestRecord[]) => {
-    setTestRecords(updated);
-    localStorage.setItem("meditrack_lab_records", JSON.stringify(updated));
+    localStorage.setItem(LAB_RECORDS_KEY, JSON.stringify(updated));
+    notifyRecordsChanged();
   };
 
   const handleLogout = async () => {
@@ -294,7 +299,7 @@ export default function LabDashboard() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-teal-600 selection:text-white pb-16">
+    <div data-legacy-dark className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-teal-600 selection:text-white pb-16">
       
       {/* Top Header Navigation */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8 py-3.5 shadow-xs">
@@ -320,6 +325,7 @@ export default function LabDashboard() {
 
           {/* Right Header: Lab Info & Logout */}
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             {user?.license_id && (
               <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
                 <ShieldCheck className="w-4 h-4 text-teal-600" />

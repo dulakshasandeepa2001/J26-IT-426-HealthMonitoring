@@ -6,18 +6,11 @@ import {
   RefreshCw,
   Sparkles,
   Stethoscope,
-  CheckCircle2,
   Check,
   AlertTriangle,
-  Clock,
   HeartPulse,
-  Activity,
   FileText,
-  Copy,
-  ChevronDown,
-  ChevronUp,
   Loader2,
-  Volume2
 } from "lucide-react";
 import type { usePrescription } from "./usePrescription";
 import {

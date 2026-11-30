@@ -3,39 +3,12 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { apiRequest, logoutUser } from "@/lib/api";
-import { 
-  User, 
-  Clock, 
-  Calendar, 
-  Pill, 
-  AlertCircle, 
-  CheckCircle2, 
-  Radio, 
-  Activity, 
-  Search, 
-  Stethoscope, 
-  LogOut, 
-  Sparkles, 
-  HeartPulse, 
-  ShieldAlert, 
-  Building2, 
-  Award, 
-  ArrowRight, 
-  ChevronRight, 
-  Check, 
-  PhoneCall, 
-  Info,
-  Layers,
-  Thermometer,
-  ShieldCheck,
-  TrendingUp,
-  FileText,
-  RefreshCw,
-  X,
-  Ticket,
-  ClipboardList
+import { apiRequest, getSession, logoutUser } from "@/lib/api";
+import {
+  User, Calendar, Pill, CheckCircle2, Radio, Search, Stethoscope, LogOut, Sparkles, ShieldAlert,
+  ChevronRight, Check, Info, Thermometer, ShieldCheck, RefreshCw, X, Ticket, ClipboardList,
 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface Doctor {
   doctor_id: string;
@@ -59,6 +32,24 @@ interface Task {
   end_time: string;
   priority: string;
   is_completed: boolean;
+}
+
+// Appointment rows from /api/appointments/book/ and /api/patient/my-appointments/.
+interface PatientAppointment {
+  id: number;
+  token_label: string;
+  doctor_name: string;
+  hospital_name: string;
+  appointment_date: string;
+  reason?: string;
+  status: string;
+  estimated_wait_minutes?: number;
+}
+
+/** Today's date (YYYY-MM-DD) in the browser's own time zone. */
+function localToday() {
+  const today = new Date();
+  return new Date(today.getTime() - today.getTimezoneOffset() * 60 * 1000).toISOString().split("T")[0];
 }
 
 interface MedicationDose {
@@ -115,11 +106,11 @@ export default function PatientDashboard() {
   // Booking Flow State
   const [bookingReason, setBookingReason] = useState("");
   const [submittingBooking, setSubmittingBooking] = useState(false);
-  const [bookingSuccessModal, setBookingSuccessModal] = useState<any>(null);
+  const [bookingSuccessModal, setBookingSuccessModal] = useState<PatientAppointment | null>(null);
 
   // Patient Appointments List Modal State
   const [showAppointmentsModal, setShowAppointmentsModal] = useState(false);
-  const [patientAppointmentsList, setPatientAppointmentsList] = useState<any[]>([]);
+  const [patientAppointmentsList, setPatientAppointmentsList] = useState<PatientAppointment[]>([]);
   const [loadingAppointmentsList, setLoadingAppointmentsList] = useState(false);
 
   // Daily Medication / Pill Adherence Schedule State (Bonna beth schedule)
@@ -186,50 +177,9 @@ export default function PatientDashboard() {
   const completedDoses = medications.filter((m) => m.taken).length;
   const adherenceRate = Math.round((completedDoses / medications.length) * 100);
 
-  // Initialize Session
-  useEffect(() => {
-    const storedUser = localStorage.getItem("meditrack_user");
-    if (!storedUser) {
-      router.push("/login");
-      return;
-    }
-    
-    try {
-      const parsed = JSON.parse(storedUser);
-      setUserSession(parsed);
-      
-      const today = new Date();
-      const offset = today.getTimezoneOffset();
-      const localToday = new Date(today.getTime() - (offset * 60 * 1000));
-      setAvailabilityDate(localToday.toISOString().split("T")[0]);
-    } catch {
-      localStorage.removeItem("meditrack_user");
-      router.push("/login");
-    }
-  }, [router]);
-
-  // Load registered doctors from backend API
-  useEffect(() => {
-    async function loadDoctors() {
-      try {
-        const data = await apiRequest("/get-doctor/");
-        if (data.doctors && data.doctors.length > 0) {
-          setDoctors(data.doctors);
-          setSelectedDoctor(data.doctors[0]);
-        }
-      } catch (err) {
-        console.warn("Backend doctors not reachable:", err);
-        setDoctorsError("Could not load registered doctors. Please check your connection and refresh.");
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadDoctors();
-  }, []);
-
-  // Fetch doctor availability tasks
-  const checkDoctorAvailability = async () => {
-    if (!selectedDoctor || !availabilityDate) return;
+  // Fetch a doctor's sessions for a date (called when the doctor or the date changes).
+  const checkDoctorAvailability = async (doctor: Doctor | null = selectedDoctor, date: string = availabilityDate) => {
+    if (!doctor || !date) return;
 
     setCheckingAvailability(true);
     setAvailabilityError("");
@@ -237,22 +187,31 @@ export default function PatientDashboard() {
       const data = await apiRequest("/get-tasks/", {
         method: "POST",
         body: JSON.stringify({
-          doctor_id: selectedDoctor.doctor_id,
-          task_date: availabilityDate
+          doctor_id: doctor.doctor_id,
+          task_date: date
         })
       });
       setDoctorTasks(data.tasks || []);
-    } catch (err: any) {
-      setAvailabilityError(err.message || "Could not retrieve doctor's schedule.");
+    } catch (err: unknown) {
+      setAvailabilityError(err instanceof Error && err.message ? err.message : "Could not retrieve doctor's schedule.");
       setDoctorTasks([]);
     } finally {
       setCheckingAvailability(false);
     }
   };
 
+  const selectDoctor = (doctor: Doctor) => {
+    setSelectedDoctor(doctor);
+    checkDoctorAvailability(doctor, availabilityDate);
+  };
+
+  const changeAvailabilityDate = (date: string) => {
+    setAvailabilityDate(date);
+    checkDoctorAvailability(selectedDoctor, date);
+  };
+
   // Fetch live queue status for the logged-in patient
-  const fetchLiveQueue = async () => {
-    const username = userSession?.username;
+  const fetchLiveQueue = async (username: string | undefined = userSession?.username) => {
     if (!username) return;
     setQueueLoading(true);
     try {
@@ -276,8 +235,7 @@ export default function PatientDashboard() {
   };
 
   // Fetch patient appointments history
-  const fetchPatientAppointments = async () => {
-    const username = userSession?.username;
+  const fetchPatientAppointments = async (username: string | undefined = userSession?.username) => {
     if (!username) return;
     setLoadingAppointmentsList(true);
     try {
@@ -292,17 +250,70 @@ export default function PatientDashboard() {
     }
   };
 
-  // Poll live queue periodically
+  // Initialize the session from the server; fall back to the saved user only if the server is unreachable.
   useEffect(() => {
-    if (userSession?.username) {
-      fetchLiveQueue();
-      fetchPatientAppointments();
-      const interval = setInterval(() => {
-        fetchLiveQueue();
-      }, 12000);
-      return () => clearInterval(interval);
+    let active = true;
+    const start = (user: { id?: number; username: string; role: string; doctorID?: string | null }) => {
+      setUserSession({ id: user.id, username: user.username, role: user.role, doctorID: user.doctorID ?? "" });
+      setAvailabilityDate(localToday());
+      fetchLiveQueue(user.username);
+      fetchPatientAppointments(user.username);
+    };
+    getSession().then(({ user }) => {
+      if (!active) return;
+      if (!user) {
+        localStorage.removeItem("meditrack_user");
+        router.push("/login");
+        return;
+      }
+      start(user);
+    }).catch(() => {
+      if (!active) return;
+      try {
+        const stored = localStorage.getItem("meditrack_user");
+        if (stored) start(JSON.parse(stored));
+        else router.push("/login");
+      } catch {
+        localStorage.removeItem("meditrack_user");
+        router.push("/login");
+      }
+    });
+    return () => { active = false; };
+    // The loaders take the username as an argument, so this runs once per router instance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
+
+  // Load registered doctors from backend API
+  useEffect(() => {
+    async function loadDoctors() {
+      try {
+        const data = await apiRequest("/get-doctor/");
+        if (data.doctors && data.doctors.length > 0) {
+          setDoctors(data.doctors);
+          setSelectedDoctor(data.doctors[0]);
+          checkDoctorAvailability(data.doctors[0], localToday());
+        }
+      } catch (err) {
+        console.warn("Backend doctors not reachable:", err);
+        setDoctorsError("Could not load registered doctors. Please check your connection and refresh.");
+      } finally {
+        setLoading(false);
+      }
     }
-  }, [userSession]);
+    loadDoctors();
+    // Runs once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Poll the live queue (the first load happens when the session starts).
+  const username = userSession?.username;
+  useEffect(() => {
+    if (!username) return;
+    const interval = setInterval(() => { fetchLiveQueue(username); }, 12000);
+    return () => clearInterval(interval);
+    // fetchLiveQueue only needs the username passed in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username]);
 
   // Handle Book Queue Token
   const handleBookToken = async (doc: Doctor, customDate?: string) => {
@@ -360,12 +371,6 @@ export default function PatientDashboard() {
     }
   };
 
-  useEffect(() => {
-    if (selectedDoctor && availabilityDate) {
-      checkDoctorAvailability();
-    }
-  }, [selectedDoctor, availabilityDate]);
-
   const handleLogout = async () => {
     try {
       await logoutUser();
@@ -382,8 +387,8 @@ export default function PatientDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
-      
+    <div data-legacy-dark className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+
       {/* ========================================================================= */}
       {/* 1. TOP NAVBAR                                                             */}
       {/* ========================================================================= */}
@@ -409,7 +414,7 @@ export default function PatientDashboard() {
 
         {/* User Info & Actions */}
         <div className="flex items-center gap-3 sm:gap-4">
-          
+          <ThemeToggle />
           <button
             onClick={() => {
               fetchPatientAppointments();
@@ -912,7 +917,7 @@ export default function PatientDashboard() {
               return (
                 <div
                   key={doc.doctor_id}
-                  onClick={() => setSelectedDoctor(doc)}
+                  onClick={() => selectDoctor(doc)}
                   className={`p-5 rounded-2xl border text-left cursor-pointer transition-all duration-200 flex flex-col justify-between space-y-3 ${
                     isSelected
                       ? "bg-purple-50/70 border-purple-400 shadow-md shadow-purple-600/10"
@@ -971,11 +976,15 @@ export default function PatientDashboard() {
                   <input
                     type="date"
                     value={availabilityDate}
-                    onChange={(e) => setAvailabilityDate(e.target.value)}
+                    onChange={(e) => changeAvailabilityDate(e.target.value)}
                     className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-900 focus:outline-none focus:border-purple-600 cursor-pointer"
                   />
                 </div>
               </div>
+
+              {availabilityError && !checkingAvailability && (
+                <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{availabilityError}</p>
+              )}
 
               {/* Task Availability Timeline */}
               {checkingAvailability ? (
@@ -1121,7 +1130,7 @@ export default function PatientDashboard() {
                 <div className="py-12 text-center text-xs text-slate-500 space-y-2">
                   <Calendar className="w-8 h-8 text-slate-300 mx-auto" />
                   <p className="font-bold text-slate-700">No appointments found</p>
-                  <p className="text-[11px] text-slate-400">You haven't booked any doctor appointments yet.</p>
+                  <p className="text-[11px] text-slate-400">You haven&apos;t booked any doctor appointments yet.</p>
                 </div>
               ) : (
                 patientAppointmentsList.map((appt) => (

@@ -1,4 +1,11 @@
 @import "tailwindcss";
+/* Dark colours for pages written with light-only classes (generated; see scripts/). */
+@import "./legacy-dark.css";
+
+/* Dark mode: <html class="dark"> is set from the saved choice (or the device setting) before
+   the first paint. <body data-themed> enables dark: utilities site-wide; pages without their own
+   dark: styles opt in to the generated mapping with data-legacy-dark. */
+@custom-variant dark (&:where(.dark [data-themed], .dark [data-themed] *));
 
 :root {
   --background: #ffffff;
@@ -26,6 +33,13 @@ body {
   overflow-x: hidden;
   font-family: var(--font-sans);
 
+}
+
+/* Loading and error screens outside a themed wrapper still follow the theme. */
+html.dark body {
+  background-color: #070d1c;
+  color: #cbd5e1;
+  color-scheme: dark;
 }
 
 /* Glassmorphic Utilities */

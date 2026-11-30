@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useSyncExternalStore } from "react";
 import { 
-  FileText, Plus, Trash2, CheckCircle2, XCircle, Printer, AlertTriangle, 
-  Sparkles, RefreshCw, ShieldAlert, HeartPulse, Stethoscope, Clock, Calendar
+  FileText, Plus, Trash2, CheckCircle2, Printer, AlertTriangle,
+  Sparkles, RefreshCw, ShieldAlert, Stethoscope, Clock, Calendar
 } from "lucide-react";
 import type { usePrescription } from "./usePrescription";
 import { conditionLabel } from "./analysisData";
@@ -77,6 +77,53 @@ function getPrescriptionAllergyWarning(medName: string, patientAllergies: string
   return null;
 }
 
+const DEFAULT_ADVICE = "Adequate rest, drink 2-3L fluids daily. Return for urgent evaluation if warning signs appear.";
+interface PadDraft {
+  key: string | null;
+  medicines: PrescribedMedicine[];
+  advice: string;
+  status: "draft" | "approved" | "rejected";
+  approvedAt: string | null;
+}
+
+/** The saved pad for a visit, or an empty draft. The pad never starts with automatic medicines. */
+function loadPad(key: string | null): PadDraft {
+  const empty: PadDraft = { key, medicines: [], advice: DEFAULT_ADVICE, status: "draft", approvedAt: null };
+  if (!key) return empty;
+  try {
+    const saved = localStorage.getItem(key);
+    if (!saved) return empty;
+    const parsed: PrescriptionRecord = JSON.parse(saved);
+    return { key, medicines: parsed.medicines || [], advice: parsed.advice || "", status: parsed.status || "draft", approvedAt: parsed.approvedAt || null };
+  } catch {
+    return empty;
+  }
+}
+
+function subscribeStoredUser(listener: () => void) {
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+}
+function readStoredUser() {
+  return localStorage.getItem("meditrack_user");
+}
+function doctorInfoFrom(stored: string | null) {
+  const info = { name: "Doctor", qualifications: "Not recorded", hospital: "Not recorded", regNo: "Not recorded" };
+  if (!stored) return info;
+  try {
+    const u = JSON.parse(stored);
+    const rawName = String(u.display_name || u.username || "").replace(/^dr[._\s]*/i, "");
+    return {
+      name: rawName ? `Dr. ${rawName.charAt(0).toUpperCase()}${rawName.slice(1)}` : "Doctor",
+      qualifications: u.designation || u.degrees || info.qualifications,
+      hospital: u.working_hospital || u.assigned_area || info.hospital,
+      regNo: u.slmc_reg_no || u.license_id || info.regNo,
+    };
+  } catch {
+    return info;
+  }
+}
+
 export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) {
   const visit = rx.activeConsultation;
   const patient = rx.activePatient;
@@ -106,62 +153,24 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     return [];
   }, [analysis]);
 
-  // Doctor session details
-  // Only values from the signed-in doctor's session; missing details stay "Not recorded".
-  const [doctorInfo, setDoctorInfo] = useState({
-    name: "Doctor",
-    qualifications: "Not recorded",
-    hospital: "Not recorded",
-    regNo: "Not recorded"
-  });
+  // Doctor session details: only values from the signed-in doctor's saved session;
+  // missing details stay "Not recorded". Read as an external store (no state copy).
+  const storedUser = useSyncExternalStore(subscribeStoredUser, readStoredUser, () => null);
+  const doctorInfo = useMemo(() => doctorInfoFrom(storedUser), [storedUser]);
 
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("meditrack_user");
-      if (stored) {
-        const u = JSON.parse(stored);
-        const rawName = String(u.display_name || u.username || "").replace(/^dr[._\s]*/i, "");
-        setDoctorInfo({
-          name: rawName ? `Dr. ${rawName.charAt(0).toUpperCase()}${rawName.slice(1)}` : "Doctor",
-          qualifications: u.designation || u.degrees || "Not recorded",
-          hospital: u.working_hospital || u.assigned_area || "Not recorded",
-          regNo: u.slmc_reg_no || u.license_id || "Not recorded"
-        });
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  // Prescription state
-  const [medicines, setMedicines] = useState<PrescribedMedicine[]>([]);
-  const [advice, setAdvice] = useState<string>("Adequate rest, drink 2-3L fluids daily. Return for urgent evaluation if warning signs appear.");
-  const [status, setStatus] = useState<"draft" | "approved" | "rejected">("draft");
-  const [approvedAt, setApprovedAt] = useState<string | null>(null);
-
-  // Initialize or load from local storage
-  useEffect(() => {
-    if (!storageKey) return;
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed: PrescriptionRecord = JSON.parse(saved);
-        setMedicines(parsed.medicines || []);
-        setAdvice(parsed.advice || "");
-        setStatus(parsed.status || "draft");
-        setApprovedAt(parsed.approvedAt || null);
-        return;
-      }
-    } catch {
-      // ignore
-    }
-
-    // The pad starts empty: medicines come only from the doctor's ranking
-    // selection or manual entry, never from automatic defaults.
-    setMedicines([]);
-    setStatus("draft");
-    setApprovedAt(null);
-  }, [storageKey]);
+  // Prescription state, tagged with the visit it belongs to. A different visit reads its own
+  // saved pad (or starts empty) instead of copying storage into state in an effect.
+  const loadedPad = useMemo(() => loadPad(storageKey), [storageKey]);
+  const [padDraft, setPadDraft] = useState<PadDraft>(() => loadPad(null));
+  const currentPad = padDraft.key === storageKey ? padDraft : loadedPad;
+  const { medicines, advice, status, approvedAt } = currentPad;
+  const updatePad = useCallback((patch: Partial<Omit<PadDraft, "key">>) => {
+    setPadDraft((prev) => ({ ...(prev.key === storageKey ? prev : loadedPad), ...patch, key: storageKey }));
+  }, [storageKey, loadedPad]);
+  const setMedicines = (value: PrescribedMedicine[]) => updatePad({ medicines: value });
+  const setAdvice = (value: string) => updatePad({ advice: value });
+  const setStatus = (value: PadDraft["status"]) => updatePad({ status: value });
+  const setApprovedAt = (value: string | null) => updatePad({ approvedAt: value });
 
   // Save changes to storage
   const persist = useCallback((
@@ -274,7 +283,6 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     activeDiagnosis,
     redFlags,
     doctorInfo,
-    setDoctorInfo,
     medicines,
     setMedicines,
     advice,
@@ -331,7 +339,7 @@ export function DoctorPrescriptionPad({
     return (
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
         <Stethoscope className="mx-auto mb-2 h-6 w-6 text-slate-400" />
-        Open a patient from your live queue on the Doctor Dashboard to use the Prescription Pad.
+        Open a patient from your live queue in the Consultation Room to use the Prescription Pad.
       </div>
     );
   }

@@ -22,6 +22,7 @@ import {
   Plus,
   RefreshCw
 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface ApiError {
   message: string;
@@ -138,7 +139,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50/70 via-slate-50 to-white text-slate-900 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+    <div data-legacy-dark className="min-h-screen bg-gradient-to-b from-blue-50/70 via-slate-50 to-white text-slate-900 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
       {/* HEADER */}
       <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
@@ -160,6 +161,7 @@ export default function AdminDashboard() {
           </Link>
 
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <button
               onClick={handleLogout}
               className="px-4 py-2 rounded-full border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-xs font-bold text-rose-600 flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"

@@ -146,7 +146,6 @@ function validV21(payload: Record<string, unknown>): boolean {
   }
   const raw = payload.member1.raw_output;
   if (!record(raw.payload) || !record(raw.payload.primary_diagnosis) || typeof raw.payload.primary_diagnosis.condition_code !== "string") return false;
-  const primary = raw.payload.primary_diagnosis.condition_code.toLowerCase();
   const candidates = payload.condition_candidates;
   if (Array.isArray(candidates) && candidates.length > 0) {
     if (!record(candidates[0]) || typeof candidates[0].code !== "string") return false;

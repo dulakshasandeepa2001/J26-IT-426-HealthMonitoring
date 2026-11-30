@@ -151,7 +151,7 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
           <PatientContextForm key={`${rx.activeConsultation!.id}:${rx.activePatientContext?.updated_at ?? "new"}`} rx={rx} editorRef={historyEditor} />
         ) : (
           <LockedStep title="Waiting for a patient from the live queue">
-            Patient information opens automatically when you press &quot;Accept &amp; Proceed to Prescription Workspace&quot; on the Doctor Dashboard.
+            Patient information opens automatically when you press &quot;Accept &amp; Proceed to Prescription Workspace&quot; in the Consultation Room.
           </LockedStep>
         )}
         <div id="patient-clinical-inputs" ref={setClinicalHost} className={viewMode === "screening" && step4Done ? "mt-5 scroll-mt-24" : "hidden"} />

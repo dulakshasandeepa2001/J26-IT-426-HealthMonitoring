@@ -18,11 +18,9 @@ import {
   Copy,
   FileText,
   Volume2,
-  Info
 } from "lucide-react";
 import {
   BOOLEAN_OBSERVATIONS,
-  conditionLabel,
   HANDOFF_CONDITIONS,
   type HandoffCondition,
   type Member1Details
@@ -49,7 +47,6 @@ export function Member1Report({
   diagnosisConfirmed = false,
   currentDiagnosis = "",
   referenceLabel,
-  importedAt,
 }: Member1ReportProps) {
   const [copied, setCopied] = useState(false);
   const body = details.raw_output.payload;
@@ -147,6 +144,15 @@ export function Member1Report({
           </span>
         </div>
       </div>
+
+      {/* Mapping notes from the analysis handoff (e.g. a condition outside the six supported). */}
+      {issues.length > 0 && (
+        <ul aria-label="Analysis mapping notes" className="space-y-1 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[11px] text-amber-900">
+          {issues.map((issue, index) => (
+            <li key={`${issue.field}-${index}`}><span className="font-semibold">{issue.field.replace(/^payload\./, "")}:</span> {issue.reason}</li>
+          ))}
+        </ul>
+      )}
 
       {/* ── 2. Chief Complaint & Transcript Speech Quote ── */}
       <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50/70 via-white to-purple-50/40 p-4 shadow-xs">

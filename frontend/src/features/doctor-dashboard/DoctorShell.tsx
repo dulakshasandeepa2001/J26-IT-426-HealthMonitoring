@@ -5,13 +5,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen, ClipboardCheck, FileClock, History, LayoutDashboard, LogOut,
-  Menu, PanelLeftClose, PanelLeftOpen, Pill, Settings, X,
+  Menu, PanelLeftClose, PanelLeftOpen, Pill, Settings, Stethoscope, X,
 } from "lucide-react";
 import { DoctorProvider, useDoctor } from "./DoctorContext";
 import { logoutUser } from "@/lib/api";
+import { BrandMark } from "@/components/landing/BrandMark";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 const navigation = [
   { label: "Dashboard", href: "/doctor/dashboard", icon: LayoutDashboard },
+  { label: "Consultation Room", href: "/doctor/consultation-room", icon: Stethoscope },
   { label: "Prescription Workspace", href: "/doctor/prescription-workspace", icon: Pill },
   { label: "Prescription Records", href: "/doctor/prescription-records", icon: FileClock },
   { label: "Patient Medication History", href: "/doctor/patient-medication-history", icon: History },
@@ -121,7 +124,7 @@ function ClinicalShell({ children }: { children: ReactNode }) {
   function closeDrawer() { drawer.current?.close(); }
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+    <div data-legacy-dark className="min-h-screen bg-slate-50 font-sans text-slate-900">
       <a href="#doctor-content" className={`sr-only fixed left-4 top-4 z-[60] rounded-xl bg-white p-3 text-sm font-semibold focus:not-sr-only ${focusStyle}`}>Skip to content</a>
       <header className="sticky top-0 z-30 flex h-20 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 shadow-sm backdrop-blur-md sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
@@ -129,14 +132,17 @@ function ClinicalShell({ children }: { children: ReactNode }) {
             onClick={() => { drawer.current?.showModal(); setMobileOpen(true); }} className={`rounded-xl border border-slate-200 p-2.5 text-slate-600 lg:hidden ${focusStyle}`}>
             <Menu aria-hidden="true" className="h-5 w-5" />
           </button>
-          <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-purple-600 text-lg font-black text-white shadow-md shadow-purple-600/25">M</div>
+          <Link href="/" aria-label="MediTrack home" className={`shrink-0 rounded-2xl ${focusStyle}`}><BrandMark className="h-10 w-10" /></Link>
           <div className="min-w-0">
             <p className="text-xl font-black tracking-tight">MediTrack <span className="ml-1 hidden rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wider text-purple-700 sm:inline">Clinical Console</span></p>
           </div>
         </div>
-        <div className="hidden items-center gap-3 rounded-2xl border border-slate-200 bg-slate-100/80 px-3 py-1.5 md:flex">
-          <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-600 text-xs font-bold text-white">DR</span>
-          <div><p className="text-xs font-bold">{doctorName}</p><p className="text-[10px] text-slate-500">{hospital}{isSampleClinician && " · Sample clinician"}</p></div>
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <div className="hidden items-center gap-3 rounded-2xl border border-slate-200 bg-slate-100/80 px-3 py-1.5 md:flex">
+            <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-600 text-xs font-bold text-white">DR</span>
+            <div><p className="text-xs font-bold">{doctorName}</p><p className="text-[10px] text-slate-500">{hospital || "Doctor"}{isSampleClinician && " · Sample clinician"}</p></div>
+          </div>
         </div>
       </header>
 

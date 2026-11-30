@@ -1,25 +1,23 @@
 import Navbar from "@/components/Navbar";
-import HeroSection from "@/components/Herosection";
-import AboutSection from "@/components/AboutSection";
-import ServicesSection from "@/components/ServicesSection";
-import DoctorsSection from "@/components/DoctorsSection";
-import FacilitiesSection from "@/components/FacilitiesSection";
-import NewsSection from "@/components/NewsSection";
-import EmergencyCtaSection from "@/components/EmergencyCtaSection";
-import Footer from "@/components/Footer";
+import Hero from "@/components/landing/Hero";
+import {
+  CallToAction, Explainability, LandingFooter, Platform, Roles, RolesStrip, Safety, Trust, Workflow,
+} from "@/components/landing/Sections";
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-white font-sans text-slate-900 selection:bg-blue-600 selection:text-white">
+    <main className="min-h-screen bg-white font-sans text-slate-900 antialiased selection:bg-blue-600 selection:text-white dark:bg-slate-950 dark:text-slate-100">
       <Navbar />
-      <HeroSection />
-      <AboutSection />
-      <ServicesSection />
-      <DoctorsSection />
-      <FacilitiesSection />
-      <NewsSection />
-      <EmergencyCtaSection />
-      <Footer />
+      <Hero />
+      <RolesStrip />
+      <Platform />
+      <Workflow />
+      <Safety />
+      <Explainability />
+      <Roles />
+      <Trust />
+      <CallToAction />
+      <LandingFooter />
     </main>
   );
 }

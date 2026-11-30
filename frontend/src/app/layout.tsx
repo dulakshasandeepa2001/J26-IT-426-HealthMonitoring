@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,9 +14,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MediTrack - AI-Powered Doctor-Patient Portal",
-  description: "A cloud-based healthcare platform for digital prescription sheets, doctor schedule queues, analytics, and patient tracking.",
+  title: "MediTrack · AI clinical intelligence for safer care",
+  description: "Voice consultation analysis in Sinhala and English, explainable safety-screened prescribing, outbreak awareness and connected patient records in one platform.",
 };
+
+// Saved choice ("light" | "dark") wins; otherwise follow the device setting.
+const THEME_SCRIPT = `(function(){try{var p=localStorage.getItem("meditrack-theme");var d=p==="dark"||(p!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -23,11 +27,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+    // Browser extensions (e.g. crxlauncher, password managers) add attributes to <html>/<body>
+    // before React hydrates; this only silences that mismatch on these two elements.
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body data-themed className="min-h-full flex flex-col" suppressHydrationWarning>
+        {/* Runs before the page is interactive (injected into <head>) so a saved dark theme does not flash light. */}
+        <Script id="meditrack-theme" strategy="beforeInteractive">{THEME_SCRIPT}</Script>
+        {children}
+      </body>
     </html>
   );
 }

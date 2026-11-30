@@ -3,13 +3,12 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { apiRequest, logoutUser } from "@/lib/api";
+import { apiRequest, getSession, logoutUser, type SessionUser } from "@/lib/api";
 import {
   ShieldAlert,
   ShieldCheck,
   AlertTriangle,
   Building2,
-  MapPin,
   Activity,
   Radio,
   Plus,
@@ -17,11 +16,9 @@ import {
   LogOut,
   Search,
   CheckCircle2,
-  Calendar,
   X,
   Send,
   ExternalLink,
-  ChevronRight,
   Flame,
   Bug,
   AlertOctagon,
@@ -73,7 +70,7 @@ export default function MedicalOfficerDashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [userProfile, setUserProfile] = useState<any>(null);
+  const [userProfile, setUserProfile] = useState<SessionUser | null>(null);
 
   // New Inspection Modal state
   const [showModal, setShowModal] = useState(false);
@@ -90,8 +87,8 @@ export default function MedicalOfficerDashboard() {
   const [searchQuery, setSearchQuery] = useState("");
 
   // Load Dashboard Surveillance Data
-  const loadDashboardData = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
+  // No state is set before the first await, so this is safe to start from an effect.
+  const loadDashboardData = useCallback(async () => {
     try {
       const res = await apiRequest("/api/medical-officer/dashboard-data/");
       if (res && res.assigned_area) {
@@ -160,17 +157,14 @@ export default function MedicalOfficerDashboard() {
   }, []);
 
   useEffect(() => {
-    // Check saved local user session
-    const raw = localStorage.getItem("meditrack_user");
-    if (raw) {
-      try {
-        const u = JSON.parse(raw);
-        setUserProfile(u);
-      } catch (e) {
-        console.error("Session parse error", e);
-      }
-    }
-    loadDashboardData();
+    // The signed-in officer comes from the server session.
+    let active = true;
+    getSession()
+      .then(({ user }) => { if (active) setUserProfile(user); })
+      .catch((err: unknown) => console.warn("Could not load the officer session:", err))
+      // Surveillance data loads either way (it has its own offline fallback).
+      .then(() => { if (active) loadDashboardData(); });
+    return () => { active = false; };
   }, [loadDashboardData]);
 
   // Handle Logout
@@ -229,8 +223,8 @@ export default function MedicalOfficerDashboard() {
           setModalSuccess("");
         }, 1200);
       }
-    } catch (err: any) {
-      alert("Failed to submit notice: " + (err?.message || "Unknown error"));
+    } catch (err: unknown) {
+      alert("Failed to submit notice: " + (err instanceof Error && err.message ? err.message : "Unknown error"));
     } finally {
       setSubmittingNotice(false);
     }
@@ -246,7 +240,7 @@ export default function MedicalOfficerDashboard() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
+    <div data-legacy-dark className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-emerald-600 selection:text-white">
       {/* Top Main Navbar */}
       <Navbar />
 
@@ -263,9 +257,9 @@ export default function MedicalOfficerDashboard() {
                 <h1 className="text-base font-extrabold text-slate-900 tracking-tight">
                   Medical Officer of Health (MOH) & PHI Command Portal
                 </h1>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                <span role="status" className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                  Active Surveillance
+                  {loading ? "Loading surveillance…" : "Active Surveillance"}
                 </span>
               </div>
               <p className="text-xs text-slate-500 font-medium flex items-center gap-2">
@@ -288,7 +282,7 @@ export default function MedicalOfficerDashboard() {
             </Link>
 
             <button
-              onClick={() => loadDashboardData(true)}
+              onClick={() => { setRefreshing(true); loadDashboardData(); }}
               disabled={refreshing}
               className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer"
               title="Refresh Surveillance Feed"

@@ -140,7 +140,7 @@ export function usePrescription(requestedConsultation?: string, selectedDiagnosi
       setState(selectEncounter({
         ...initialState, loading: false, patients, consultations, diagnoses, analyses, patientContexts,
         error: hasHandoff && (!encounter || !patient)
-          ? "The requested consultation is unavailable for your account. Open the patient again from your live queue on the Doctor Dashboard."
+          ? "The requested consultation is unavailable for your account. Open the patient again from your live queue in the Consultation Room."
           : null,
       }, patient, patient ? encounter : null,
       // The dashboard selection belongs only to the visit it was sent with.

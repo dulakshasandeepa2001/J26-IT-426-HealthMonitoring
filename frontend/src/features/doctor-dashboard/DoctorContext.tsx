@@ -53,7 +53,8 @@ function useDoctorState() {
 
   return {
     doctorName, doctorId, isDoctorSession, isSampleClinician,
-    hospital: "MediTrack General Hospital",
+    // Not part of the session yet; never show a made-up hospital name.
+    hospital: "",
     queue: SAMPLE_QUEUE,
     currentPatientIndex, setCurrentPatientIndex,
     currentPatient: SAMPLE_QUEUE[currentPatientIndex] ?? null,
