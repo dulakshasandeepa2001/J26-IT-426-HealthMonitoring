@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiRequest, getSession, logoutUser, type SessionUser } from "@/lib/api";
+import { confirmLogout } from "@/components/ui/ConfirmDialog";
 import {
   ShieldAlert,
   ShieldCheck,
@@ -169,6 +170,7 @@ export default function MedicalOfficerDashboard() {
 
   // Handle Logout
   const handleLogout = async () => {
+    if (!(await confirmLogout())) return;
     try {
       await logoutUser();
     } catch {

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiRequest, getSession, logoutUser } from "@/lib/api";
+import { confirmAction, confirmLogout } from "@/components/ui/ConfirmDialog";
 import {
   User, Calendar, Pill, CheckCircle2, Radio, Search, Stethoscope, LogOut, Sparkles, ShieldAlert,
   ChevronRight, Check, Info, Thermometer, ShieldCheck, RefreshCw, X, Ticket, ClipboardList,
@@ -353,7 +354,14 @@ export default function PatientDashboard() {
 
   // Handle Cancel Appointment
   const handleCancelAppointment = async (apptId: number) => {
-    if (!confirm("Are you sure you want to cancel this appointment token?")) return;
+    const ok = await confirmAction({
+      title: "Cancel this appointment?",
+      message: "Your token will be released and you will leave the queue.",
+      confirmLabel: "Cancel appointment",
+      cancelLabel: "Keep it",
+      kind: "delete",
+    });
+    if (!ok) return;
     setCancellingAppointment(true);
     try {
       await apiRequest("/api/appointments/cancel/", {
@@ -372,6 +380,7 @@ export default function PatientDashboard() {
   };
 
   const handleLogout = async () => {
+    if (!(await confirmLogout())) return;
     try {
       await logoutUser();
       router.push("/login");

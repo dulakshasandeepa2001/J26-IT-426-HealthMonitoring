@@ -89,6 +89,40 @@ def _texts(payload):
     return texts
 
 
+# Like _CLAUSES, but a decimal point ("25.5 kg") does not end a clause.
+_WEIGHT_CLAUSES = re.compile(r'(?:(?<!\d)\.|\.(?!\d))+|[!?;\n।,]+|\bbut\b|නමුත්|හැබැයි')
+_NUMBER = r'(\d{1,3}(?:\.\d{1,2})?)'
+_KG = r'(?:kg|kgs|kilo(?:gram)?s?|කිලෝ(?:ග්‍රෑම්)?|කිලො)'
+_WEIGHT_PATTERNS = [
+    # "25 kg", "25.5 kilos", "කිලෝ 25", "25 කිලෝ"
+    re.compile(_NUMBER + r'\s*' + _KG + r'(?!\w)'),
+    re.compile(_KG + r'\s*' + _NUMBER),
+    # "weight is 25", "weighs 25", "බර 25", "බර 25යි"
+    re.compile(r'\b(?:weight|weighs|weighing)\b(?:\W+\w+){0,2}?\W+' + _NUMBER),
+    re.compile(r'බර\S*\s*(?:\S+\s+){0,2}?' + _NUMBER),
+]
+
+
+def reported_weight(payload):
+    """Weight in kg said in the consultation, as {'kg': float, 'evidence': clause}, or None.
+
+    Like the conditions, this is only a proposal: the doctor checks it in Step 1 before saving.
+    """
+    for text in _texts(payload):
+        for clause in _WEIGHT_CLAUSES.split(text.casefold()):
+            clause = ' '.join(clause.split())
+            if not clause or _FAMILY.search(clause):
+                continue
+            for pattern in _WEIGHT_PATTERNS:
+                match = pattern.search(clause)
+                if not match:
+                    continue
+                kg = float(match.group(1))
+                if 0.5 <= kg <= 300:
+                    return {'kg': kg, 'evidence': clause[:160]}
+    return None
+
+
 def reported_conditions(payload):
     """Conditions proposed by a stored consultation analysis (transcript plus structured flags)."""
     found = {}

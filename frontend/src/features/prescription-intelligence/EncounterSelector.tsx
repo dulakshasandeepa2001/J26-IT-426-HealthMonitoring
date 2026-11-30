@@ -3,7 +3,7 @@ import { interfaceText } from "@/lib/productLanguage";
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { AlertTriangle, Cake, CalendarDays, Check, Clock, Loader2, MessageSquareQuote, Plus, Ticket } from "lucide-react";
+import { AlertTriangle, Cake, CalendarDays, Check, Clock, Loader2, Plus, Ticket } from "lucide-react";
 import type { usePrescription } from "./usePrescription";
 import { buttonStyle, controlStyle, Unavailable } from "./PageFrame";
 import { visitDetails } from "./visitDetails";
@@ -81,7 +81,6 @@ function formatDate(value: string) {
 function HandoffPatientCard({ rx }: { rx: Prescription }) {
   const patient = rx.activePatient!;
   const visit = rx.activeConsultation!;
-  const details = visitDetails(visit, rx.activeAnalysis);
   const token = /\((#[^)]+)\)/.exec(visit.reason)?.[1];
   const started = new Date(visit.started_at);
   const child = patient.age_years != null && patient.age_years < 18;
@@ -133,16 +132,6 @@ function HandoffPatientCard({ rx }: { rx: Prescription }) {
         </p>
       )}
 
-      {details.complaint && (
-        <div className="border-t border-slate-100 px-5 py-4">
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            <MessageSquareQuote className="h-3.5 w-3.5" aria-hidden="true" /> Chief complaint (from the consultation)
-          </p>
-          <p className="mt-1.5 rounded-xl border-l-4 border-purple-400 bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700" data-testid="current-visit-complaint">
-            {details.complaint}
-          </p>
-        </div>
-      )}
     </div>
   );
 }

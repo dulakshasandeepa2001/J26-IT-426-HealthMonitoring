@@ -65,11 +65,13 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
   // Adults enter weight only when a weight-based medicine needs it, in the ranking step.
   const ageYears = rx.activePatient?.age_years ?? context?.age_years ?? null;
   const weightRequired = ageYears != null && ageYears < 18;
-  const showWeight = ageYears == null || weightRequired;
+  // A weight said in the consultation ("weighs 25 kg", "බර කිලෝ 25") is filled in for the doctor to check.
+  const voiceWeight = analysis?.consultation === visit.id ? analysis.reported_weight ?? null : null;
+  const showWeight = ageYears == null || weightRequired || !!voiceWeight;
   const savedWeight = context?.weight != null ? String(Number(context.weight)) : "";
   const weightForVisit = !!context && context.provenance.weight_recorded_consultation === visit.id;
   // A child's weight from an earlier visit is shown as a hint, never reused silently.
-  const weightBaseline = weightRequired && !weightForVisit ? "" : savedWeight;
+  const weightBaseline = weightForVisit ? savedWeight : voiceWeight ? String(voiceWeight.kg) : weightRequired ? "" : savedWeight;
   const weightKey = JSON.stringify([visit.id, context?.updated_at]);
   const [weightDraft, setWeightDraft] = useState<{ key: string; value: string } | null>(null);
   const weightText = weightDraft?.key === weightKey ? weightDraft.value : weightBaseline;
@@ -81,15 +83,21 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
   // Safety conditions: voice findings are proposals; the doctor confirms Yes / No / Unknown.
   const savedConditions = context?.provenance.clinical_conditions as ClinicalConditionsRecord | undefined;
   const conditionsForVisit = savedConditions?.consultation_id === visit.id;
-  const voiceConditions = useMemo(() => (analysis?.consultation === visit.id ? analysis.reported_conditions : undefined) ?? {},
-    [analysis, visit.id]);
+  // Pregnancy / breastfeeding is asked only for female patients aged 18 or over; otherwise it is saved as "No".
+  const askPregnancy = rx.activePatient?.pregnancy_applicable !== false;
+  const shownConditions = CLINICAL_CONDITIONS.filter(({ code }) => askPregnancy || code !== "pregnancy");
+  const voiceConditions = useMemo(() => {
+    const heard = (analysis?.consultation === visit.id ? analysis.reported_conditions : undefined) ?? {};
+    return askPregnancy ? heard : Object.fromEntries(Object.entries(heard).filter(([code]) => code !== "pregnancy")) as typeof heard;
+  }, [analysis, visit.id, askPregnancy]);
   const conditionBaseline = useMemo(() => Object.fromEntries(CLINICAL_CONDITIONS.map(({ code }) => {
+    if (code === "pregnancy" && !askPregnancy) return [code, "no"];
     if (conditionsForVisit) return [code, savedConditions!.values[code] ?? "unknown"];
     // Chronic conditions carry over from earlier visits; pregnancy is asked again each visit.
     const earlier = code === "pregnancy" ? undefined : savedConditions?.values[code];
     const heard = voiceConditions[code]?.value;
     return [code, heard === "yes" || earlier === "yes" ? "yes" : heard ?? earlier ?? "unknown"];
-  })) as Record<ClinicalConditionCode, ClinicalConditionValue>, [conditionsForVisit, savedConditions, voiceConditions]);
+  })) as Record<ClinicalConditionCode, ClinicalConditionValue>, [conditionsForVisit, savedConditions, voiceConditions, askPregnancy]);
   const conditionKey = JSON.stringify([visit.id, context?.updated_at]);
   const [conditionDraft, setConditionDraft] = useState<{ key: string; values: Record<ClinicalConditionCode, ClinicalConditionValue> } | null>(null);
   const conditions = conditionDraft?.key === conditionKey ? conditionDraft.values : conditionBaseline;
@@ -109,6 +117,7 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
     || (medicineStatus === "confirmed" && entries(medicineText).length === 0);
   const setField = rx.setField;
   const pending = dirty || !identityReady || !reviewedForVisit || weightMissing || conditionsMissing, reportedPending = rx.patientHistoryPending;
+  const savedForVisit = reviewedForVisit && !dirty && !weightMissing && !conditionsMissing;
   useEffect(() => {
     if (reportedPending !== pending) setField("patientHistoryPending", pending);
   }, [pending, reportedPending, setField]);
@@ -159,38 +168,28 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <p className="text-xs leading-relaxed text-slate-500">History is filled from this visit&apos;s reported analysis and saved patient history. Confirm it with the patient before saving. An empty or missing JSON list stays Unknown unless absence was confirmed.</p>
-      {context && !reviewedForVisit && <p className="rounded-xl border border-purple-100 bg-purple-50 p-3 text-xs text-purple-900">
-        Saved patient history loaded. Confirm what is still current and update any changes before saving for this visit.
-        {context.provenance.last_reviewed_at && ` Last reviewed: ${new Date(context.provenance.last_reviewed_at).toLocaleString()}.`}
-      </p>}
+      <p className="text-xs leading-relaxed text-slate-500">Filled from the voice consultation and saved history. Confirm with the patient, then save.</p>
       {prefill.hasReported && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/90 p-4 text-xs text-blue-900 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <p className="font-bold text-sm text-blue-950 flex items-center gap-1.5">
-                <span>📋</span> Reported History Detected in Consultation JSON
-              </p>
-              {prefill.reportedAllergies.length > 0 ? (
-                <p className="text-blue-900">
-                  <strong>Reported Allergies:</strong>{" "}
+              <p className="font-bold text-sm text-blue-950">🎙 Heard in the voice consultation</p>
+              <p className="text-blue-900">
+                <strong>Allergies:</strong>{" "}
+                {prefill.reportedAllergies.length > 0 ? (
                   <span className="font-semibold text-rose-800 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
                     {prefill.reportedAllergies.join(", ")}
                   </span>
-                </p>
-              ) : (
-                <p className="text-slate-500 italic">No specific allergies detected in JSON.</p>
-              )}
-              {prefill.reportedMedicines.length > 0 ? (
-                <p className="text-blue-900">
-                  <strong>Reported Current Medicines:</strong>{" "}
+                ) : <span className="italic text-slate-500">none mentioned</span>}
+              </p>
+              <p className="text-blue-900">
+                <strong>Current medicines:</strong>{" "}
+                {prefill.reportedMedicines.length > 0 ? (
                   <span className="font-semibold text-blue-800 bg-blue-100/70 px-2 py-0.5 rounded border border-blue-200">
                     {prefill.reportedMedicines.join(", ")}
                   </span>
-                </p>
-              ) : (
-                <p className="text-slate-500 italic">No current medicines detected in JSON.</p>
-              )}
+                ) : <span className="italic text-slate-500">none mentioned</span>}
+              </p>
               {draft && JSON.stringify(fields) !== JSON.stringify(prefill.fields) && (
                 <button
                   type="button"
@@ -198,7 +197,7 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
                   disabled={rx.loading}
                   onClick={() => { setDraft(null); setReviewedKey(null); }}
                 >
-                  Reset to reported JSON values
+                  Reset to what was heard
                 </button>
               )}
             </div>
@@ -209,22 +208,22 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
                 onClick={handleSaveReportedHistory}
                 disabled={rx.loading || !weightValid}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md hover:bg-blue-700 active:scale-95 disabled:opacity-50 transition"
-                title="Save reported allergies and medicines directly to patient profile"
+                title="Save these allergies, medicines and conditions for this visit"
               >
                 {rx.loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <ClipboardCheck className="h-4 w-4" />
                 )}
-                Save to Patient Information
+                Save for this visit
               </button>
             )}
           </div>
           {reviewedForVisit && !dirty && !weightMissing && !conditionsMissing && (
-            <p className="mt-2 text-emerald-800 font-medium">✓ Saved and reviewed for this visit.</p>
+            <p className="mt-2 text-emerald-800 font-medium">✓ Saved for this visit.</p>
           )}
           {weightRequired && !weightValid && (
-            <p className="mt-2 text-amber-900 font-medium">Enter the patient&apos;s weight below before saving (required under 18).</p>
+            <p className="mt-2 text-amber-900 font-medium">Enter the weight below first (required under 18).</p>
           )}
         </div>
       )}
@@ -236,27 +235,73 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
           <p className="mt-1 whitespace-pre-line" data-testid="medicine-summary">{medicineStatus === "confirmed" ? medicineText : medicineStatus === "none" ? "None reported" : "Unknown / not established"}</p>
         </div>
       </div>
+      <button type="button" className={buttonStyle} aria-expanded={editing} aria-controls="history-edit-fields" disabled={rx.loading} onClick={() => setEditingOverride(!editing)}>{editing ? "Hide editor" : "Edit allergies and current medicines"}</button>
+      <fieldset disabled={rx.loading} id="history-edit-fields" hidden={!editing} className="rounded-xl border border-slate-200 p-3">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <label htmlFor="allergy-status" className="text-xs font-semibold text-slate-700">Allergies</label>
+            <select ref={allergyStatusRef} id="allergy-status" className={controlStyle} value={allergyStatus} onChange={(event) => edit({ allergyStatus: event.target.value as ContextStatus })}>
+              <option value="unknown">Unknown</option>
+              <option value="none">None</option>
+              <option value="confirmed">Has allergies</option>
+            </select>
+          </div>
+          {allergyStatus === "confirmed" && (
+            <div className="space-y-1.5">
+              <label htmlFor="allergy-list" className="sr-only">Allergy list</label>
+              <textarea id="allergy-list" className={controlStyle} rows={4} maxLength={10000} required value={allergyText}
+                onChange={(event) => edit({ allergyText: event.target.value })} aria-describedby="allergy-help" />
+              <p id="allergy-help" className="text-xs text-slate-500">One per line, with the reaction if known.</p>
+            </div>
+          )}
+        </div>
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <label htmlFor="medicine-status" className="text-xs font-semibold text-slate-700">Current medicines</label>
+            <select id="medicine-status" className={controlStyle} value={medicineStatus} onChange={(event) => edit({ medicineStatus: event.target.value as ContextStatus })}>
+              <option value="unknown">Unknown</option>
+              <option value="none">None</option>
+              <option value="confirmed">Taking medicines</option>
+            </select>
+          </div>
+          {medicineStatus === "confirmed" && (
+            <div className="space-y-1.5">
+              <label htmlFor="current-medicine-list" className="sr-only">Current medicine list</label>
+              <textarea id="current-medicine-list" className={controlStyle} rows={4} maxLength={10000} required value={medicineText}
+                onChange={(event) => edit({ medicineText: event.target.value })} aria-describedby="medicine-help" />
+              <p id="medicine-help" className="text-xs text-slate-500">One per line, with strength and schedule if known.</p>
+            </div>
+          )}
+        </div>
+      </div>
+      </fieldset>
       {showWeight && (
         <div className={`rounded-xl border p-3 text-xs ${weightRequired ? "border-amber-200 bg-amber-50/60" : "border-slate-200"}`}>
           <label htmlFor="patient-weight" className="block font-semibold text-slate-700">
-            Weight (kg){weightRequired ? <span className="text-rose-700"> *required (patient is {ageYears} years old)</span> : <span className="font-normal text-slate-500"> optional, age not recorded</span>}
+            Weight (kg){weightRequired ? <span className="text-rose-700"> *required (under 18)</span> : <span className="font-normal text-slate-500"> optional</span>}
           </label>
           <input id="patient-weight" type="number" inputMode="decimal" min="0.5" max="300" step="0.1" className={`${controlStyle} mt-1.5 max-w-[12rem]`}
             value={weightText} disabled={rx.loading} required={weightRequired} aria-invalid={!weightValid} aria-describedby="weight-help"
             onChange={(event) => { setWeightDraft({ key: weightKey, value: event.target.value }); setReviewedKey(null); }} />
-          <p id="weight-help" className="mt-1 text-slate-500">
-            Measure at this visit. Children&apos;s doses are checked against weight.
-            {weightRequired && !weightForVisit && savedWeight && ` Last recorded: ${savedWeight} kg${context?.provenance.weight_recorded_at ? ` on ${new Date(String(context.provenance.weight_recorded_at)).toLocaleDateString()}` : ""}.`}
-            {weightForVisit && savedWeight && ` Recorded for this visit: ${savedWeight} kg.`}
-          </p>
+          {voiceWeight && !weightForVisit ? (
+            <p id="weight-help" data-testid="weight-voice" className="mt-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-1 text-amber-900">
+              🎙 Filled from the voice: “{voiceWeight.evidence}”. Check it before saving.
+            </p>
+          ) : (
+            <p id="weight-help" className="mt-1 text-slate-500">
+              {weightForVisit && savedWeight ? `Saved for this visit: ${savedWeight} kg.` : "Not mentioned in the voice. Enter the weight measured today."}
+              {weightRequired && !weightForVisit && savedWeight && ` Last recorded: ${savedWeight} kg${context?.provenance.weight_recorded_at ? ` on ${new Date(String(context.provenance.weight_recorded_at)).toLocaleDateString()}` : ""}.`}
+            </p>
+          )}
           {!weightValid && weightText.trim() !== "" && <p role="alert" className="mt-1 text-rose-700">Enter a weight between 0.5 and 300 kg (up to 2 decimals).</p>}
         </div>
       )}
       <fieldset className="rounded-xl border border-slate-200 p-3 text-xs" disabled={rx.loading} aria-describedby="conditions-help">
         <legend className="px-1 font-semibold text-slate-700">Medical conditions that affect medicine safety</legend>
-        <p id="conditions-help" className="mb-2 text-slate-500">Filled from the voice consultation where mentioned. Confirm each with the patient; Unknown is treated cautiously when medicines are checked.</p>
+        <p id="conditions-help" className="mb-2 text-slate-500">Filled from the voice where mentioned. Confirm with the patient; Unknown is treated with caution.</p>
         <div className="divide-y divide-slate-100">
-          {CLINICAL_CONDITIONS.map(({ code, label, why }) => {
+          {shownConditions.map(({ code, label, why }) => {
             const heard = voiceConditions[code];
             const earlier = !conditionsForVisit && !heard && code !== "pregnancy" && savedConditions?.values[code] && savedConditions.values[code] !== "unknown";
             return (
@@ -282,50 +327,9 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
           })}
         </div>
       </fieldset>
-      <button type="button" className={buttonStyle} aria-expanded={editing} aria-controls="history-edit-fields" disabled={rx.loading} onClick={() => setEditingOverride(!editing)}>{editing ? "Hide history editor" : "Edit allergies and current medicines"}</button>
       <fieldset disabled={rx.loading} className="space-y-4">
-      <div id="history-edit-fields" hidden={!editing}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <label htmlFor="allergy-status" className="text-xs font-semibold text-slate-700">Allergy status</label>
-            <select ref={allergyStatusRef} id="allergy-status" className={controlStyle} value={allergyStatus} onChange={(event) => edit({ allergyStatus: event.target.value as ContextStatus })}>
-              <option value="unknown">Unknown / not established</option>
-              <option value="none">None reported</option>
-              <option value="confirmed">Known allergies</option>
-            </select>
-          </div>
-          {allergyStatus === "confirmed" && (
-            <div className="space-y-1.5">
-              <label htmlFor="allergy-list" className="text-xs font-semibold text-slate-700">Allergies</label>
-              <textarea id="allergy-list" className={controlStyle} rows={4} maxLength={10000} required value={allergyText}
-                onChange={(event) => edit({ allergyText: event.target.value })} aria-describedby="allergy-help" />
-              <p id="allergy-help" className="text-xs text-slate-500">One allergy per line. Include the reaction if known.</p>
-            </div>
-          )}
-        </div>
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <label htmlFor="medicine-status" className="text-xs font-semibold text-slate-700">Current medicine status</label>
-            <select id="medicine-status" className={controlStyle} value={medicineStatus} onChange={(event) => edit({ medicineStatus: event.target.value as ContextStatus })}>
-              <option value="unknown">Unknown / not established</option>
-              <option value="none">None reported</option>
-              <option value="confirmed">Known current medicines</option>
-            </select>
-          </div>
-          {medicineStatus === "confirmed" && (
-            <div className="space-y-1.5">
-              <label htmlFor="current-medicine-list" className="text-xs font-semibold text-slate-700">Current medicines</label>
-              <textarea id="current-medicine-list" className={controlStyle} rows={4} maxLength={10000} required value={medicineText}
-                onChange={(event) => edit({ medicineText: event.target.value })} aria-describedby="medicine-help" />
-              <p id="medicine-help" className="text-xs text-slate-500">One medicine per line. Include the strength and schedule if known.</p>
-            </div>
-          )}
-        </div>
-      </div>
-      </div>
         {hasRecordedNames && <>
-          <p className="text-xs text-slate-600">Name proposals load automatically and are saved with your explicit history review. Confirm exact products; unsupported or ambiguous names remain unresolved.</p>
+          <p className="text-xs text-slate-600">Confirm the exact products. Unclear names can stay unresolved.</p>
           <button type="button" className={buttonStyle} aria-expanded={clarifying} aria-controls="history-name-clarification" onClick={() => setClarifying(!clarifying)}>{clarifying ? "Hide name clarification" : "Clarify medicine and allergy names"}</button>
           <HistoryClarification key={`${historyKey}:${clarificationRevision}`} visit={visit.id} historyKey={historyKey} allergies={identityHistory.allergies} medicines={identityHistory.medicines}
             saved={savedIdentity} expanded={clarifying} disabled={rx.loading} onChange={acceptClarification} onDenied={rx.loadAll} />
@@ -335,8 +339,10 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
         </>}
         <CurrentMedicinePlans rows={plans} disabled={rx.loading} onChange={(rows) => { setPlanDraft({ key: planKey, rows }); setReviewedKey(null); }} />
         <label className="flex items-start gap-2 text-xs leading-relaxed text-slate-700 sm:col-span-2">
-          <input type="checkbox" checked={reviewed} className="mt-0.5 h-4 w-4 shrink-0 accent-purple-600" onChange={(event) => setReviewedKey(event.target.checked ? inputKey : null)} />
-          I reviewed allergies and current medicines (and the medical conditions above) with the patient for this visit.
+          {/* After saving, the form reloads with the saved record; it stays ticked until something is changed. */}
+          <input type="checkbox" checked={reviewed || savedForVisit} disabled={savedForVisit && !reviewed}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-purple-600" onChange={(event) => setReviewedKey(event.target.checked ? inputKey : null)} />
+          I checked this information with the patient.
         </label>
       </fieldset>
       <button type="submit" className={buttonStyle} disabled={rx.loading || !reviewed || !identityReady || !plansValid || !weightValid || missingKnownEntry || !!activeClarification && !activeClarification.valid}>
@@ -344,12 +350,12 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
         Save patient information
       </button>
       {reviewedForVisit && !dirty && !weightMissing && !conditionsMissing ? (
-        <p role="status" className="text-xs text-emerald-700">Patient information reviewed and saved for this visit.{context?.provenance.last_reviewed_at && ` ${new Date(context.provenance.last_reviewed_at).toLocaleString()}`}</p>
+        <p role="status" className="text-xs text-emerald-700">✓ Saved for this visit.</p>
       ) : (
-        <p className="text-xs text-amber-700">{dirty ? "Changes have not been saved. Review and save them for this visit."
-          : weightMissing && reviewedForVisit ? "Weight has not been recorded for this visit. It is required for patients under 18."
-          : conditionsMissing && reviewedForVisit ? "The voice consultation mentioned a medical condition. Confirm the conditions above and save."
-          : "Patient information has not been reviewed for this visit yet."}</p>
+        <p className="text-xs text-amber-700">{dirty ? "Changes are not saved yet."
+          : weightMissing && reviewedForVisit ? "Weight is not saved for this visit (required under 18)."
+          : conditionsMissing && reviewedForVisit ? "A medical condition was mentioned in the voice. Confirm it above and save."
+          : "Not saved for this visit yet."}</p>
       )}
     </form>
   );

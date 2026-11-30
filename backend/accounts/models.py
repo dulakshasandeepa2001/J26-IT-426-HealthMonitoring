@@ -18,7 +18,14 @@ class User(AbstractUser):
 
     phone = models.CharField(max_length=15, blank=True, null=True)
     NIC_number = models.CharField(max_length=12, unique=True, blank=True, null=True)
+    GENDER_CHOICES = (
+        ('female', 'Female'),
+        ('male', 'Male'),
+    )
+
     birthday = models.DateField(blank=True, null=True)
+    # Asked at patient registration; decides whether pregnancy / breastfeeding is asked at a visit.
+    gender = models.CharField(max_length=10, choices=GENDER_CHOICES, blank=True, null=True)
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, blank=True, null=True)
     degrees = models.CharField(max_length=100, blank=True, null=True)
     university = models.CharField(max_length=100, blank=True, null=True)

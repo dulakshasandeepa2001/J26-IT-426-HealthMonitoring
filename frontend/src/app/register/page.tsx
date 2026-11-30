@@ -36,6 +36,7 @@ export default function Register() {
   const [phone, setPhone] = useState("");
   const [birthday, setBirthday] = useState("");
   const [role, setRole] = useState("patient");
+  const [gender, setGender] = useState<"" | "female" | "male">("");
   const [nicNumber, setNicNumber] = useState("");
   const [degrees, setDegrees] = useState("");
   const [universityList, setUniversityList] = useState<string[]>([]);
@@ -116,6 +117,12 @@ export default function Register() {
       return;
     }
 
+    if (role === "patient" && !gender) {
+      setError("Please select your gender.");
+      setLoading(false);
+      return;
+    }
+
     if (role === "doctor" && !slmcRegNo.trim()) {
       setError("Please enter your Sri Lanka Medical Council (SLMC) Registration Number.");
       setLoading(false);
@@ -147,6 +154,7 @@ export default function Register() {
           phone,
           birthday,
           role,
+          ...(role === "patient" ? { gender } : {}),
           NIC_number: nicNumber,
           degrees,
           university: uniToSubmit,
@@ -380,6 +388,35 @@ export default function Register() {
                 <option value="medical_officer">Medical Officer / PHI (Public Health Inspector)</option>
               </select>
             </div>
+
+            {/* Patient gender: used for pregnancy / breastfeeding medicine checks */}
+            {role === "patient" && (
+              <fieldset className="space-y-1.5">
+                <legend className="text-xs font-bold text-slate-700">Gender</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  {(["female", "male"] as const).map((value) => (
+                    <label
+                      key={value}
+                      className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold transition-all ${
+                        gender === value
+                          ? "border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-600/20"
+                          : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="gender"
+                        value={value}
+                        checked={gender === value}
+                        onChange={() => setGender(value)}
+                        className="sr-only"
+                      />
+                      {value === "female" ? "Female" : "Male"}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
 
             {/* Medical Officer / PHI Specific Additional Fields */}
             {role === "medical_officer" && (

@@ -4,6 +4,18 @@ from zoneinfo import ZoneInfo
 from django.utils import timezone
 
 
+def pregnancy_applicable(patient):
+    """Pregnancy / breastfeeding is asked only for female patients aged 18 or over.
+
+    A patient registered before gender was recorded, or without a valid date of birth,
+    is still asked unless known to be male or under 18, so a pregnancy is never missed.
+    """
+    if (getattr(patient, 'gender', None) or '') == 'male':
+        return False
+    age_years, _ = patient_age(patient.birthday)
+    return age_years is None or age_years >= 18
+
+
 def patient_age(birthday):
     today = timezone.localdate(timezone=ZoneInfo('Asia/Colombo'))
     if birthday is None:

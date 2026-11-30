@@ -9,7 +9,7 @@ from accounts.permissions import IsApprovedAdmin
 from django.db import transaction
 from django.utils import timezone
 from .access import IsApprovedDoctor, assigned_patients
-from .patient_data import context_snapshot, patient_age
+from .patient_data import context_snapshot, patient_age, pregnancy_applicable
 from .reported_conditions import VERSION as CONDITIONS_VERSION
 from .analysis_contract import DemoScenarioSerializer
 from .analysis_ingestion import AnalysisConflict, demo_payload, ingest_analysis
@@ -226,6 +226,9 @@ class ConsultationViewSet(DoctorAccess, mixins.CreateModelMixin, viewsets.ReadOn
                     'weight_recorded_by': request.user.pk,
                 })
             conditions = data.get('conditions')
+            if conditions is not None and not pregnancy_applicable(patient):
+                # Not asked for male patients or patients under 18.
+                conditions = {**conditions, 'pregnancy': 'no'}
             if conditions is not None:
                 # Confirmed with the patient at this visit (voice findings are only proposals).
                 context.provenance['clinical_conditions'] = {

@@ -61,6 +61,41 @@ class PatientWeightTests(TestCase):
     def test_unknown_age_does_not_block_saving(self):
         self.assertEqual(self.save(self.no_dob_visit).status_code, 200)
 
+    def test_weight_said_in_the_consultation_is_proposed(self):
+        from .reported_conditions import reported_weight
+        cases = {
+            'The child weighs 24.5 kg and has fever.': 24.5,
+            'weight is 18 kilos': 18.0,
+            'දරුවගේ බර කිලෝ 25යි, උණ තියෙනවා': 25.0,
+            'බර 30ක් විතර': 30.0,
+            '25 කිලෝ තියෙනවා': 25.0,
+        }
+        for text, kg in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(reported_weight({'transcript_summary': text})['kg'], kg)
+        for text in ('Fever for 3 days, temperature 38.5', "mother's weight is 60 kg", ''):
+            with self.subTest(text=text):
+                self.assertIsNone(reported_weight({'transcript_summary': text}))
+
+    def test_pregnancy_is_asked_only_for_adult_female_patients(self):
+        from .patient_data import pregnancy_applicable
+        today = date.today()
+        woman = User(gender='female', birthday=date(today.year - 30, 1, 1))
+        girl = User(gender='female', birthday=date(today.year - 12, 1, 1))
+        man = User(gender='male', birthday=date(today.year - 30, 1, 1))
+        unrecorded = User(birthday=date(today.year - 30, 1, 1))
+        self.assertTrue(pregnancy_applicable(woman))
+        self.assertFalse(pregnancy_applicable(girl))
+        self.assertFalse(pregnancy_applicable(man))
+        self.assertTrue(pregnancy_applicable(unrecorded), 'gender not recorded yet: still asked')
+
+    def test_pregnancy_is_saved_as_no_when_not_applicable(self):
+        response = self.save(self.child_visit, weight_kg='24.5', conditions={
+            'asthma_copd': 'unknown', 'pregnancy': 'yes', 'kidney_disease': 'unknown', 'liver_disease': 'unknown'})
+        self.assertEqual(response.status_code, 200, response.content)
+        saved = PatientContext.objects.get(patient=self.child).provenance['clinical_conditions']['values']
+        self.assertEqual(saved['pregnancy'], 'no')
+
     def test_implausible_weight_is_rejected(self):
         for value in ('0', '0.1', '301', 'abc'):
             with self.subTest(value=value):

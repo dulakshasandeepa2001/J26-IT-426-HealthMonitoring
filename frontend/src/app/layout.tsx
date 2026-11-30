@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
+import { ConfirmHost } from "@/components/ui/ConfirmDialog";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -38,6 +39,7 @@ export default function RootLayout({
         {/* Runs before the page is interactive (injected into <head>) so a saved dark theme does not flash light. */}
         <Script id="meditrack-theme" strategy="beforeInteractive">{THEME_SCRIPT}</Script>
         {children}
+        <ConfirmHost />
       </body>
     </html>
   );

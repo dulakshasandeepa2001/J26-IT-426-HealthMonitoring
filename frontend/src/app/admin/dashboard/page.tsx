@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiRequest, getSession, logoutUser } from "@/lib/api";
+import { confirmAction, confirmLogout } from "@/components/ui/ConfirmDialog";
 import ConsultationAssignments from "@/features/admin-dashboard/ConsultationAssignments";
 import {
   ShieldAlert,
@@ -107,6 +108,13 @@ export default function AdminDashboard() {
 
   // Reject doctor
   async function handleReject(id: number) {
+    const ok = await confirmAction({
+      title: "Reject this doctor registration?",
+      message: "The doctor will not be able to sign in. This cannot be undone.",
+      confirmLabel: "Reject",
+      kind: "reject",
+    });
+    if (!ok) return;
     try {
       setActionLoading(id);
       setError("");
@@ -124,6 +132,7 @@ export default function AdminDashboard() {
   }
 
   async function handleLogout() {
+    if (!(await confirmLogout())) return;
     try {
       await logoutUser();
       router.push("/login");

@@ -69,7 +69,7 @@ class EncounterAccessTests(TestCase):
         response = self.client.get(self.endpoint('patients'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual([item['id'] for item in response.json()], [self.patient.pk])
-        self.assertEqual(set(response.json()[0]), {'id', 'username', 'display_name', 'birthday', 'age_years', 'dob_status'})
+        self.assertEqual(set(response.json()[0]), {'id', 'username', 'display_name', 'birthday', 'age_years', 'dob_status', 'gender', 'pregnancy_applicable'})
         self.assertEqual(response['Cache-Control'], 'no-store')
         self.assertEqual(self.client.get(self.endpoint('patients') + str(self.other_patient.pk) + '/').status_code, 404)
 

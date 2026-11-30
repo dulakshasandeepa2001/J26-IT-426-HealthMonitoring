@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { getSession, logoutUser } from "@/lib/api";
+import { confirmLogout } from "@/components/ui/ConfirmDialog";
 import {
   FlaskConical,
   ClipboardList,
@@ -206,6 +207,7 @@ export default function LabDashboard() {
   };
 
   const handleLogout = async () => {
+    if (!(await confirmLogout())) return;
     try {
       await logoutUser();
       router.push("/login");

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { apiRequest, apiBaseUrl, getSession } from "@/lib/api";
 import { openConsultationFromAppointment } from "@/features/prescription-intelligence/prescriptionApi";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 
 interface Task {
   task_id: number;
@@ -567,7 +568,13 @@ export default function ConsultationRoom() {
 
   // Delete Task Function
   const handleDeleteTask = async (taskId: number) => {
-    if (!confirm("Are you sure you want to remove this scheduled session?")) return;
+    const ok = await confirmAction({
+      title: "Delete this task?",
+      message: "The scheduled session will be removed from your day.",
+      confirmLabel: "Delete",
+      kind: "delete",
+    });
+    if (!ok) return;
     try {
       await apiRequest(`/delete-task/${taskId}/`, { method: "DELETE" });
       await getTasks(selectedTaskDate);

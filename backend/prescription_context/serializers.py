@@ -3,8 +3,8 @@ from decimal import Decimal
 from rest_framework import serializers
 from accounts.models import User
 from .access import assigned_patients
-from .patient_data import patient_age
-from .reported_conditions import CONDITIONS, CONDITION_VALUES, reported_conditions
+from .patient_data import patient_age, pregnancy_applicable
+from .reported_conditions import CONDITIONS, CONDITION_VALUES, reported_conditions, reported_weight
 from .models import (
     PrescriptionContextConsultation,
     PrescriptionContextConsultationanalysis,
@@ -27,9 +27,14 @@ class PatientSerializer(serializers.ModelSerializer):
     def get_dob_status(self, obj):
         return patient_age(obj.birthday)[1]
 
+    def get_pregnancy_applicable(self, obj):
+        return pregnancy_applicable(obj)
+
+    pregnancy_applicable = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ('id', 'username', 'display_name', 'birthday', 'age_years', 'dob_status')
+        fields = ('id', 'username', 'display_name', 'birthday', 'age_years', 'dob_status', 'gender', 'pregnancy_applicable')
 
 
 class ConsultationSerializer(serializers.ModelSerializer):
@@ -84,6 +89,8 @@ class AdminAssignmentSerializer(serializers.ModelSerializer):
 class ConsultationAnalysisSerializer(serializers.ModelSerializer):
     # Proposals for Step 2 (asthma/COPD, pregnancy, kidney, liver) heard in the transcript.
     reported_conditions = serializers.SerializerMethodField()
+    # Weight said in the consultation ("he weighs 25 kg", "බර කිලෝ 25"), proposed in Step 1.
+    reported_weight = serializers.SerializerMethodField()
 
     class Meta:
         model = PrescriptionContextConsultationanalysis
@@ -91,6 +98,9 @@ class ConsultationAnalysisSerializer(serializers.ModelSerializer):
 
     def get_reported_conditions(self, obj):
         return reported_conditions(obj.payload)
+
+    def get_reported_weight(self, obj):
+        return reported_weight(obj.payload)
 
 class PatientContextSerializer(serializers.ModelSerializer):
     date_of_birth = serializers.SerializerMethodField()

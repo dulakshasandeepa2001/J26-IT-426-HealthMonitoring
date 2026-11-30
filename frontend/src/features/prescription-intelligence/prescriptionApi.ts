@@ -12,6 +12,9 @@ export interface RegisteredPatient {
   birthday: string | null;
   age_years: number | null;
   dob_status: "valid" | "missing" | "future";
+  gender?: "female" | "male" | null;
+  /** Pregnancy / breastfeeding is asked only for female patients aged 18 or over. */
+  pregnancy_applicable?: boolean;
 }
 
 export async function fetchPatients(): Promise<RegisteredPatient[]> {
@@ -115,6 +118,8 @@ export interface ConsultationAnalysis {
   imported_at: string;
   /** Safety conditions heard in the voice transcript: proposals for Step 2, never confirmed values. */
   reported_conditions?: Partial<Record<ClinicalConditionCode, { value: "yes" | "no"; evidence: string }>>;
+  /** Weight said in the consultation, proposed in Step 1. */
+  reported_weight?: { kg: number; evidence: string } | null;
 }
 
 export const CLINICAL_CONDITIONS = [

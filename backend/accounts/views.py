@@ -29,12 +29,16 @@ def create_user(request):
         role = str(data.get("role", "")).strip().lower()
 
         if role == "patient":
+            gender = str(data.get('gender') or '').strip().lower()
+            if gender not in ('female', 'male'):
+                return JsonResponse({'error': 'Please select the patient\'s gender (Female or Male).'}, status=400)
             user = User(
                 username=data.get('username'),
                 email=data.get('email'),
                 phone=data.get('phone'),
                 NIC_number=data.get('NIC_number'),
                 birthday=data.get('birthday'),
+                gender=gender,
                 role='patient',
                 is_approved=True, #patients are auto approved
             )

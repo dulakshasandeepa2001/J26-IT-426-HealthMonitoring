@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle, AlertTriangle, Ban, CheckCircle, ChevronDown, ChevronUp, HelpCircle, Plus,
-  RefreshCw, Scale, ShieldAlert, ShieldCheck, Sparkles,
+  RefreshCw, Scale, ShieldAlert, ShieldCheck, Sparkles, X,
 } from "lucide-react";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { apiRequest } from "@/lib/api";
 
 // ─── Screening API types (clinical_formulary.views.MedicineScreeningView) ─────
@@ -116,9 +117,11 @@ interface SmartMedicineRankerProps {
   padMedicineNames: string[];
   disabled?: boolean;
   onAdd: (result: ScreeningResult, override?: OverrideRecord) => void;
+  /** Take an added medicine off the prescription again. */
+  onRemove?: (result: ScreeningResult) => void;
 }
 
-export function SmartMedicineRanker({ consultationId, padMedicineNames, disabled = false, onAdd }: SmartMedicineRankerProps) {
+export function SmartMedicineRanker({ consultationId, padMedicineNames, disabled = false, onAdd, onRemove }: SmartMedicineRankerProps) {
   const [weightText, setWeightText] = useState("");
   const [weightOverride, setWeightOverride] = useState<number | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -222,9 +225,26 @@ export function SmartMedicineRanker({ consultationId, padMedicineNames, disabled
 
         <div className="mt-3 border-t border-slate-100 pt-3">
           {added ? (
-            <span className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-emerald-50 py-1.5 text-[11px] font-bold text-emerald-700">
-              <CheckCircle className="h-3.5 w-3.5" /> On the prescription
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-50 py-1.5 text-[11px] font-bold text-emerald-700">
+                <CheckCircle className="h-3.5 w-3.5" /> On the prescription
+              </span>
+              {onRemove && (
+                <button type="button" disabled={disabled} onClick={async () => {
+                  const ok = await confirmAction({
+                    title: `Remove ${result.name}?`,
+                    message: "It will be taken off the prescription. You can add it again from this list.",
+                    confirmLabel: "Remove",
+                    kind: "delete",
+                  });
+                  if (ok) onRemove(result);
+                }}
+                  aria-label={`Remove ${result.name} from the prescription`}
+                  className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-[11px] font-bold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50">
+                  <X className="h-3.5 w-3.5" /> Remove
+                </button>
+              )}
+            </div>
           ) : result.status !== "blocked" ? (
             <button type="button" disabled={disabled} onClick={() => onAdd(result)}
               className="inline-flex w-full items-center justify-center gap-1 rounded-xl border border-purple-200 bg-purple-50/70 py-1.5 text-[11px] font-bold text-purple-900 transition hover:bg-purple-100 disabled:opacity-50">
@@ -299,7 +319,7 @@ export function SmartMedicineRanker({ consultationId, padMedicineNames, disabled
           </div>
           <button type="button" disabled={!weightValid} onClick={() => setWeightOverride(weightNumber)}
             className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white disabled:opacity-50">Calculate doses</button>
-          <p className="text-amber-900">Used for this screening only. A child&apos;s weight is recorded in Step 2.</p>
+          <p className="text-amber-900">Used for this screening only. A child&apos;s weight is recorded in Step 1.</p>
         </div>
       )}
 

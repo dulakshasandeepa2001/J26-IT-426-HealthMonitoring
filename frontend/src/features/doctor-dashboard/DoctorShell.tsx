@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { DoctorProvider, useDoctor } from "./DoctorContext";
 import { logoutUser } from "@/lib/api";
+import { confirmLogout } from "@/components/ui/ConfirmDialog";
 import { BrandMark } from "@/components/landing/BrandMark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
@@ -61,6 +62,7 @@ function Navigation({ compact = false, onNavigate }: { compact?: boolean; onNavi
   }
 
   async function logout() {
+    if (!(await confirmLogout())) return;
     try {
       await logoutUser();
       onNavigate?.();
