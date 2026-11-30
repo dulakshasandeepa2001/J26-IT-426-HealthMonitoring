@@ -9,6 +9,44 @@ function issuedDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 }
 
+type Pdf = InstanceType<typeof import("jspdf").jsPDF>;
+
+/**
+ * Round approval seal: "ELECTRONICALLY APPROVED · MEDITRACK" around the ring, with the doctor's
+ * name and the approval date in the middle. Marks the electronic approval; it is not a hospital stamp.
+ */
+function drawSeal(doc: Pdf, cx: number, cy: number, doctor: string, date: string) {
+  const ringText = 11.5;         // radius of the text baseline (mm)
+  const outer = ringText + 3.1;
+  const inner = ringText - 1.6;
+  doc.setDrawColor(...PURPLE);
+  doc.setLineWidth(0.7); doc.circle(cx, cy, outer, "S");
+  doc.setLineWidth(0.3); doc.circle(cx, cy, inner, "S");
+
+  // Letters around the ring, clockwise from the left, upright towards the outside.
+  doc.setFont("helvetica", "bold"); doc.setFontSize(7); doc.setTextColor(...PURPLE);
+  const label = "ELECTRONICALLY APPROVED · MEDITRACK · ";
+  const widths = [...label].map((ch) => doc.getTextWidth(ch));
+  const gap = (2 * Math.PI * ringText - widths.reduce((sum, w) => sum + w, 0)) / label.length;
+  let angle = Math.PI * 0.98; // start just left of the top
+  [...label].forEach((ch, index) => {
+    const x = cx + ringText * Math.cos(angle);
+    const y = cy - ringText * Math.sin(angle);
+    doc.text(ch, x, y, { angle: (angle * 180) / Math.PI - 90 });
+    angle -= (widths[index] + gap) / ringText;
+  });
+
+  // Centre
+  doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
+  const centre = (value: string, y: number) => doc.text(value, cx - doc.getTextWidth(value) / 2, y);
+  centre("APPROVED", cy - 1);
+  doc.setLineWidth(0.25); doc.line(cx - 6.5, cy + 0.6, cx + 6.5, cy + 0.6);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(5.8);
+  const name = doctor.length > 20 ? `${doctor.slice(0, 19)}…` : doctor;
+  centre(name, cy + 3.4);
+  centre(date, cy + 6);
+}
+
 /** Builds the approved prescription as an A4 PDF and downloads it. */
 export async function downloadPrescriptionPdf(item: IssuedPrescription) {
   const { jsPDF } = await import("jspdf");
@@ -94,6 +132,24 @@ export async function downloadPrescriptionPdf(item: IssuedPrescription) {
     doc.text(adviceLines, margin, y);
     y += adviceLines.length * 4.5 + 4;
   }
+
+  // Doctor's signature block with the approval seal
+  ensureSpace(44);
+  y += 8;
+  const doctorName = item.doctor.name.startsWith("Dr") ? item.doctor.name : `Dr. ${item.doctor.name}`;
+  const sealX = page.width - margin - 16;
+  const sealY = y + 15;
+  drawSeal(doc, sealX, sealY, doctorName, new Date(item.issued_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }));
+  const lineEnd = sealX - 22;
+  const lineStart = lineEnd - 62;
+  doc.setFont("times", "italic"); doc.setFontSize(15); doc.setTextColor(...DARK);
+  doc.text(doctorName, lineStart + 2, sealY + 1.5);
+  doc.setDrawColor(...MUTED); doc.setLineWidth(0.3); doc.line(lineStart, sealY + 4, lineEnd, sealY + 4);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...MUTED);
+  doc.text("Doctor's signature & seal", lineStart, sealY + 8);
+  const details = [item.doctor.qualifications, item.doctor.registration && `Reg. ${item.doctor.registration}`].filter(Boolean).join("  ·  ");
+  if (details) doc.text(details, lineStart, sealY + 11.5);
+  y = sealY + 20;
 
   // Footer on every page
   const pages = doc.getNumberOfPages();

@@ -226,7 +226,7 @@ export function Explainability() {
 export function Roles() {
   const roles = [
     { icon: Stethoscope, title: "Doctors", items: ["Live consultation queue", "Voice consultation analysis", "Safety-screened prescribing", "Outbreak radar"] },
-    { icon: HeartHandshake, title: "Patients", items: ["Book with available doctors", "Track appointments", "Family health profiles", "Symptom checker"] },
+    { icon: HeartHandshake, title: "Patients", items: ["Book with available doctors", "Track appointments", "Family health profiles", "Download prescriptions"] },
     { icon: FlaskConical, title: "Laboratory", items: ["Add results to the patient record", "Results visible to the treating doctor"] },
     { icon: Radar, title: "Medical officers", items: ["Area disease overview", "Exposure insights", "Public-health notices"] },
   ];

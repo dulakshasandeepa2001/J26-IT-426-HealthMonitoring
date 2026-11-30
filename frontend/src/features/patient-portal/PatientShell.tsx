@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  CalendarDays, FileText, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Pill, Radar, Sparkles, X,
+  CalendarDays, FileText, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Pill, Radar, X,
 } from "lucide-react";
 import { logoutUser } from "@/lib/api";
 import { confirmLogout } from "@/components/ui/ConfirmDialog";
@@ -18,7 +18,6 @@ const navigation = [
   { label: "My Prescriptions", href: "/patient/prescriptions", icon: FileText },
   { label: "Medication Schedule", href: "/patient/medications", icon: Pill },
   { label: "Outbreak Radar", href: "/patient/outbreak-radar", icon: Radar },
-  { label: "AI Symptom Checker", href: "/patient/symptom-checker", icon: Sparkles },
 ];
 const focusStyle = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-600 focus-visible:ring-offset-2";
 

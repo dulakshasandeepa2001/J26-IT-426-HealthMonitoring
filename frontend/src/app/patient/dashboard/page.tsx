@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight, CalendarDays, Download, FileText, HeartPulse, Loader2, Pill, Radar, Radio, RefreshCw,
-  ShieldAlert, Sparkles, Stethoscope, User,
+  ShieldAlert, Stethoscope, User,
 } from "lucide-react";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { usePatient } from "@/features/patient-portal/PatientContext";
@@ -229,7 +229,7 @@ const QUICK_LINKS = [
   { href: "/patient/appointments", label: "Book an appointment", note: "Find a doctor and get a token", icon: CalendarDays },
   { href: "/patient/medications", label: "Medication schedule", note: "Track today's doses", icon: HeartPulse },
   { href: "/patient/outbreak-radar", label: "Outbreak radar", note: "Alerts near you", icon: Radar },
-  { href: "/patient/symptom-checker", label: "AI symptom checker", note: "Check symptoms before a visit", icon: Sparkles },
+  { href: "/patient/prescriptions", label: "My prescriptions", note: "View and download", icon: FileText },
 ];
 
 export default function PatientDashboard() {
