@@ -23,8 +23,13 @@ export default function Login() {
         return;
       }
       localStorage.setItem("meditrack_user", JSON.stringify(user));
-      const role = ["admin", "doctor", "lab"].includes(user.role) ? user.role : "patient";
-      router.replace(`/${role}/dashboard`);
+      let route = "patient";
+      if (["admin", "doctor", "lab"].includes(user.role)) {
+        route = user.role;
+      } else if (["medical_officer", "phi"].includes(user.role)) {
+        route = "medical-officer";
+      }
+      router.replace(`/${route}/dashboard`);
     }).catch(() => { /* Keep login available if the backend is temporarily offline. */ });
     return () => { active = false; };
   }, [router]);
@@ -57,18 +62,24 @@ export default function Login() {
           lab_name: data.lab_name,
           license_id: data.license_id,
           lab_address: data.lab_address,
+          officer_id: data.officer_id || data.doctorID || data.license_id,
+          assigned_area: data.assigned_area,
+          moh_office: data.moh_office,
+          designation: data.designation,
         })
       );
 
+      let targetRoute = "/patient/dashboard";
       if (data.role === "admin") {
-        router.push("/admin/dashboard");
+        targetRoute = "/admin/dashboard";
       } else if (data.role === "doctor") {
-        router.push("/doctor/dashboard");
+        targetRoute = "/doctor/dashboard";
       } else if (data.role === "lab") {
-        router.push("/lab/dashboard");
-      } else {
-        router.push("/patient/dashboard");
+        targetRoute = "/lab/dashboard";
+      } else if (data.role === "medical_officer" || data.role === "phi") {
+        targetRoute = "/medical-officer/dashboard";
       }
+      window.location.href = targetRoute;
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message || "Invalid username or password");
@@ -128,9 +139,25 @@ export default function Login() {
 
           {/* Error Alert */}
           {error && (
-            <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-medium text-rose-700 flex items-start gap-2.5 shadow-sm">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{error}</span>
+            <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-medium text-rose-700 space-y-2 shadow-sm">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <span className="font-semibold">{error}</span>
+              </div>
+              {error.toLowerCase().includes("slmc") && (
+                <div className="pt-2 border-t border-rose-200/80 flex items-center justify-between text-[11px]">
+                  <span className="text-rose-600">Need to check your SLMC status?</span>
+                  <a
+                    href="https://medicalcouncil.lk/renewal/verify/registration"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold underline text-rose-800 hover:text-rose-950 flex items-center gap-1"
+                  >
+                    <span>SLMC Verify Portal</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </a>
+                </div>
+              )}
             </div>
           )}
 
@@ -192,8 +219,10 @@ export default function Login() {
             </button>
           </form>
 
+          {/* Quick Demo Logins */}
+        
           {/* Card Footer Link */}
-          <div className="text-center mt-8 pt-6 border-t border-slate-100 text-xs text-slate-500 font-medium">
+          <div className="text-center mt-4 text-xs text-slate-500 font-medium">
             Don&apos;t have an account yet?{" "}
             <Link href="/register" className="text-blue-600 hover:underline font-bold ml-1">
               Create Account
