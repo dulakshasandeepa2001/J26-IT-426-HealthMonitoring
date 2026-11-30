@@ -1,0 +1,715 @@
+"use client";
+
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { 
+  FileText, Plus, Trash2, CheckCircle2, XCircle, Printer, AlertTriangle, 
+  Sparkles, RefreshCw, ShieldAlert, HeartPulse, Stethoscope, Clock, Calendar
+} from "lucide-react";
+import type { usePrescription } from "./usePrescription";
+import { conditionLabel } from "./analysisData";
+import type { OverrideRecord, ScreeningResult } from "./SmartMedicineRanker";
+
+export interface PrescribedMedicine {
+  id: string;
+  name: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+  isAiSuggested?: boolean;
+  /** Formulary id when added from the safety-screened ranking. */
+  formularyId?: string | null;
+  /** Screening outcome when added, with the warnings the doctor accepted. */
+  safety?: { status: ScreeningResult["status"]; notes: string[] };
+  /** A blocked medicine added anyway: the doctor's written reason (allergy blocks are never overridable). */
+  override?: OverrideRecord;
+}
+
+export interface PrescriptionRecord {
+  consultationId: string;
+  patientId: number;
+  patientName: string;
+  patientAge: string;
+  doctorName: string;
+  hospital: string;
+  diagnosis: string;
+  date: string;
+  medicines: PrescribedMedicine[];
+  advice: string;
+  redFlags: string[];
+  status: "draft" | "approved" | "rejected";
+  approvedAt?: string;
+}
+
+// Helper to detect if a prescribed medicine conflicts with known patient allergies
+function getPrescriptionAllergyWarning(medName: string, patientAllergies: string[]): string | null {
+  if (!medName || !patientAllergies || patientAllergies.length === 0) return null;
+  const nameLower = medName.toLowerCase();
+  
+  const synonyms: Record<string, string[]> = {
+    paracetamol: ["paracetamol", "acetaminophen", "panadol", "tylenol", "calpol"],
+    aspirin: ["aspirin", "acetylsalicylic", "nsaid", "nsaids", "disprin"],
+    ibuprofen: ["ibuprofen", "nsaid", "nsaids", "brufen", "advil"],
+    nsaid: ["aspirin", "ibuprofen", "diclofenac", "naproxen", "nsaid", "nsaids"],
+    penicillin: ["penicillin", "amoxicillin", "ampicillin", "augmentin"],
+    sulfa: ["sulfa", "sulfonamide", "bactrim", "cotrimoxazole"],
+    oseltamivir: ["oseltamivir", "tamiflu"],
+    acyclovir: ["acyclovir", "aciclovir", "zovirax"]
+  };
+
+  for (const allergy of patientAllergies) {
+    if (!allergy) continue;
+    const alLower = String(allergy).toLowerCase();
+    const words = alLower.replace(/[^a-z0-9]/g, " ").split(/\s+/).filter(w => w.length > 2);
+    for (const w of words) {
+      if (nameLower.includes(w)) {
+        return `Matches patient allergy: "${allergy}"`;
+      }
+      if (synonyms[w]) {
+        for (const syn of synonyms[w]) {
+          if (nameLower.includes(syn)) {
+            return `Potential cross-reaction with patient allergy: "${allergy}" (${syn})`;
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) {
+  const visit = rx.activeConsultation;
+  const patient = rx.activePatient;
+  const analysis = rx.activeAnalysis;
+
+  // Storage key for persistence
+  const storageKey = visit ? `meditrack_rx_pad_${visit.id}` : null;
+
+  // Active diagnosis context
+  const activeDiagnosis = useMemo(() => {
+    if (rx.diagnosisContext.trim()) return rx.diagnosisContext.trim();
+    if (rx.diagnoses[0]?.condition_label) return rx.diagnoses[0].condition_label;
+    const raw = analysis?.payload as Record<string, unknown> | undefined;
+    const member1 = raw?.member1 as Record<string, unknown> | undefined;
+    const body = (member1?.raw_output as Record<string, unknown> | undefined)?.payload as Record<string, unknown> | undefined;
+    const diag = body?.primary_diagnosis as Record<string, unknown> | undefined;
+    if (typeof diag?.condition_label === "string") return diag.condition_label;
+    if (typeof diag?.condition_code === "string") return conditionLabel(diag.condition_code);
+    return "Clinical Consultation";
+  }, [rx.diagnosisContext, rx.diagnoses, analysis]);
+
+  // Extract red flags if present in analysis
+  const redFlags = useMemo(() => {
+    const raw = analysis?.payload as Record<string, unknown> | undefined;
+    const sev = raw?.severity as Record<string, unknown> | undefined;
+    if (Array.isArray(sev?.red_flags)) return (sev.red_flags as string[]).filter(Boolean);
+    return [];
+  }, [analysis]);
+
+  // Doctor session details
+  // Only values from the signed-in doctor's session; missing details stay "Not recorded".
+  const [doctorInfo, setDoctorInfo] = useState({
+    name: "Doctor",
+    qualifications: "Not recorded",
+    hospital: "Not recorded",
+    regNo: "Not recorded"
+  });
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("meditrack_user");
+      if (stored) {
+        const u = JSON.parse(stored);
+        const rawName = String(u.display_name || u.username || "").replace(/^dr[._\s]*/i, "");
+        setDoctorInfo({
+          name: rawName ? `Dr. ${rawName.charAt(0).toUpperCase()}${rawName.slice(1)}` : "Doctor",
+          qualifications: u.designation || u.degrees || "Not recorded",
+          hospital: u.working_hospital || u.assigned_area || "Not recorded",
+          regNo: u.slmc_reg_no || u.license_id || "Not recorded"
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Prescription state
+  const [medicines, setMedicines] = useState<PrescribedMedicine[]>([]);
+  const [advice, setAdvice] = useState<string>("Adequate rest, drink 2-3L fluids daily. Return for urgent evaluation if warning signs appear.");
+  const [status, setStatus] = useState<"draft" | "approved" | "rejected">("draft");
+  const [approvedAt, setApprovedAt] = useState<string | null>(null);
+
+  // Initialize or load from local storage
+  useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed: PrescriptionRecord = JSON.parse(saved);
+        setMedicines(parsed.medicines || []);
+        setAdvice(parsed.advice || "");
+        setStatus(parsed.status || "draft");
+        setApprovedAt(parsed.approvedAt || null);
+        return;
+      }
+    } catch {
+      // ignore
+    }
+
+    // The pad starts empty: medicines come only from the doctor's ranking
+    // selection or manual entry, never from automatic defaults.
+    setMedicines([]);
+    setStatus("draft");
+    setApprovedAt(null);
+  }, [storageKey]);
+
+  // Save changes to storage
+  const persist = useCallback((
+    newMedicines: PrescribedMedicine[], 
+    newAdvice: string, 
+    newStatus: "draft" | "approved" | "rejected",
+    approvedTime?: string | null
+  ) => {
+    if (!storageKey || !visit || !patient) return;
+    const record: PrescriptionRecord = {
+      consultationId: visit.id,
+      patientId: patient.id,
+      patientName: patient.display_name || `Patient #${patient.id}`,
+      patientAge: patient.age_years != null ? `${patient.age_years} Years` : "Age not recorded",
+      doctorName: doctorInfo.name,
+      hospital: doctorInfo.hospital,
+      diagnosis: activeDiagnosis,
+      date: new Date().toLocaleDateString(undefined, { dateStyle: "medium" }),
+      medicines: newMedicines,
+      advice: newAdvice,
+      redFlags,
+      status: newStatus,
+      approvedAt: approvedTime ?? undefined
+    };
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(record));
+    } catch {
+      // ignore
+    }
+  }, [storageKey, visit, patient, doctorInfo, activeDiagnosis, redFlags]);
+
+  // Edit medicine field
+  const updateMedicine = (id: string, field: keyof PrescribedMedicine, val: string) => {
+    if (status === "approved") return;
+    const updated = medicines.map((m) => m.id === id ? { ...m, [field]: val } : m);
+    setMedicines(updated);
+    persist(updated, advice, status);
+  };
+
+  // Add new blank medicine
+  const addMedicine = () => {
+    if (status === "approved") return;
+    const newMed: PrescribedMedicine = {
+      id: "med-" + Date.now(),
+      name: "",
+      dosage: "",
+      frequency: "TDS (3 times daily)",
+      duration: "5 Days",
+      instructions: "Take after meals with water.",
+      isAiSuggested: false
+    };
+    const updated = [...medicines, newMed];
+    setMedicines(updated);
+    persist(updated, advice, status);
+  };
+
+  // Remove medicine
+  const removeMedicine = (id: string) => {
+    if (status === "approved") return;
+    const updated = medicines.filter((m) => m.id !== id);
+    setMedicines(updated);
+    persist(updated, advice, status);
+  };
+
+  // Add one safety-screened medicine with its calculated dose. Blocked ones need an override record,
+  // and an allergy block never reaches here (the ranking offers no override for it).
+  const handleAddScreened = (result: ScreeningResult, override?: OverrideRecord) => {
+    if (status === "approved") return;
+    if (result.status === "blocked" && (!override || !result.overridable)) return;
+    const entry = result.pad_entry;
+    const newMed: PrescribedMedicine = {
+      id: "med-" + Date.now() + "-" + Math.random().toString(36).substring(2, 6),
+      name: result.name,
+      dosage: entry?.dosage ?? "",
+      frequency: entry?.frequency ?? "",
+      duration: entry?.duration ?? "",
+      instructions: entry?.instructions ?? "",
+      isAiSuggested: true,
+      formularyId: result.medicine,
+      safety: {
+        status: result.status,
+        notes: result.findings.filter((f) => f.severity === "warning" || f.severity === "block").map((f) => f.message),
+      },
+      ...(override ? { override } : {}),
+    };
+    const updated = [...medicines, newMed];
+    setMedicines(updated);
+    persist(updated, advice, status);
+  };
+
+  // Approve action
+  const handleApprove = () => {
+    const now = new Date().toISOString();
+    setStatus("approved");
+    setApprovedAt(now);
+    persist(medicines, advice, "approved", now);
+  };
+
+  // Reject / Edit again action
+  const handleRejectOrUnlock = () => {
+    setStatus("draft");
+    setApprovedAt(null);
+    persist(medicines, advice, "draft", null);
+  };
+
+  return {
+    visit,
+    patient,
+    analysis,
+    activeDiagnosis,
+    redFlags,
+    doctorInfo,
+    setDoctorInfo,
+    medicines,
+    setMedicines,
+    advice,
+    setAdvice,
+    status,
+    setStatus,
+    approvedAt,
+    setApprovedAt,
+    persist,
+    updateMedicine,
+    addMedicine,
+    removeMedicine,
+    handleAddScreened,
+    handleApprove,
+    handleRejectOrUnlock
+  };
+}
+
+export function DoctorPrescriptionPad({ 
+  rx, 
+  padState: externalPadState 
+}: { 
+  rx: ReturnType<typeof usePrescription>; 
+  padState?: ReturnType<typeof usePrescriptionPadState>;
+}) {
+  const internalPadState = usePrescriptionPadState(rx);
+  const pad = externalPadState || internalPadState;
+
+  const {
+    visit,
+    patient,
+    activeDiagnosis,
+    redFlags,
+    doctorInfo,
+    medicines,
+    advice,
+    setAdvice,
+    status,
+    approvedAt,
+    persist,
+    updateMedicine,
+    addMedicine,
+    removeMedicine,
+    handleApprove,
+    handleRejectOrUnlock
+  } = pad;
+
+  // Print prescription
+  const handlePrint = () => {
+    window.print();
+  };
+
+  if (!visit || !patient) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
+        <Stethoscope className="mx-auto mb-2 h-6 w-6 text-slate-400" />
+        Open a patient from your live queue on the Doctor Dashboard to use the Prescription Pad.
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative mt-8 space-y-6">
+      {/* ── Top Bar with Actions ── */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-900 to-purple-800 p-4 text-white shadow-lg print:hidden">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 backdrop-blur-md">
+            <FileText className="h-5 w-5 text-purple-200" />
+          </div>
+          <div>
+            <h2 className="text-sm font-bold tracking-tight text-white flex items-center gap-2">
+              Clinical Prescription Pad (Rx)
+              {status === "approved" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                  <CheckCircle2 className="h-3 w-3" /> Approved & Ready
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-bold text-amber-300">
+                  <Clock className="h-3 w-3" /> Clinician Draft
+                </span>
+              )}
+            </h2>
+            <p className="text-[11px] text-purple-200">
+              Starts empty. Add medicines from the AI ranking (Step 4) or manually, then review and approve.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {status === "approved" ? (
+            <>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-purple-900 shadow transition hover:bg-purple-50 active:scale-95"
+              >
+                <Printer className="h-3.5 w-3.5" /> Print Prescription
+              </button>
+              <button
+                type="button"
+                onClick={handleRejectOrUnlock}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Edit / Revise
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleApprove}
+                disabled={medicines.length === 0}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-md transition hover:bg-emerald-600 disabled:opacity-50 active:scale-95"
+              >
+                <CheckCircle2 className="h-4 w-4" /> Approve Prescription
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* ── Realistic Prescription Sheet (Printed / Visual) ── */}
+      <div 
+        id="doctor-prescription-sheet" 
+        className="mx-auto max-w-4xl rounded-3xl border border-slate-200 bg-white p-8 sm:p-12 shadow-xl print:border-none print:shadow-none print:p-0 print:m-0"
+      >
+        {/* Prescription Letterhead Header */}
+        <div className="flex flex-col justify-between border-b-2 border-purple-900/20 pb-6 sm:flex-row sm:items-start gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-700 text-white font-extrabold text-sm shadow">
+                M
+              </span>
+              <h1 className="text-xl font-black tracking-tight text-slate-900">
+                MediTrack Healthcare
+              </h1>
+            </div>
+            <p className="text-xs font-bold text-purple-900">{doctorInfo.name}</p>
+            <p className="text-[11px] text-slate-500">{doctorInfo.qualifications}</p>
+            <p className="text-[11px] text-slate-500">{doctorInfo.hospital}</p>
+            <p className="text-[10px] font-semibold text-slate-400">Reg No: {doctorInfo.regNo}</p>
+          </div>
+
+          <div className="sm:text-right space-y-1 text-xs">
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-purple-50 px-3 py-1 font-semibold text-purple-900 border border-purple-100">
+              <Calendar className="h-3.5 w-3.5 text-purple-600" />
+              <span>Date: {new Date().toLocaleDateString(undefined, { dateStyle: "long" })}</span>
+            </div>
+            <p className="text-[10px] text-slate-400">Encounter ID: {visit.id.substring(0, 18)}…</p>
+            {status === "approved" && (
+              <p className="text-[10px] font-bold text-emerald-700">Official Clinical Approval Confirmed</p>
+            )}
+          </div>
+        </div>
+
+        {/* Patient Information Banner */}
+        <div className="mt-6 rounded-2xl bg-slate-50 border border-slate-200 p-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-xs">
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Patient Name</span>
+              <span className="text-sm font-bold text-slate-800">{patient.display_name || `Patient #${patient.id}`}</span>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Age / Gender</span>
+              <span className="font-semibold text-slate-800">{patient.age_years != null ? `${patient.age_years} Yrs` : "Not recorded"}</span>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Clinical Diagnosis</span>
+              <span className="font-bold text-purple-900">{activeDiagnosis}</span>
+            </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Allergy Status</span>
+              <span className="font-medium text-slate-700">
+                {rx.activePatientContext?.allergy_status === "confirmed" && rx.activePatientContext.allergies.length > 0
+                  ? `Known: ${rx.activePatientContext.allergies.join(", ")}`
+                  : rx.activePatientContext?.allergy_status === "none"
+                    ? "No known drug allergies (confirmed)"
+                    : "Not established"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Clinical Advisory / Red Flag Notice (Non-blocking warning) */}
+        {redFlags.length > 0 && (
+          <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50/80 p-4 text-xs text-amber-900 print:border-amber-400">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div className="space-y-1">
+              <p className="font-bold text-amber-950">Clinical Advisory & Precautionary Notes (From Voice Analysis):</p>
+              <ul className="list-disc list-inside space-y-0.5 text-[11px] text-amber-900">
+                {redFlags.map((flag, idx) => (
+                  <li key={idx} className="font-medium">{flag}</li>
+                ))}
+              </ul>
+              <p className="text-[10px] text-amber-800 italic">
+                * Note: Doctor review applied. Prescription is authorized under direct clinical supervision.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ── Rx Prescription Body ── */}
+        <div className="mt-8 space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <span className="text-3xl font-serif font-black text-purple-900 tracking-tight">℞</span>
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              Prescribed Medications
+            </span>
+          </div>
+
+          {/* Medicines List */}
+          <div className="space-y-4">
+            {medicines.map((med, index) => (
+              <div 
+                key={med.id} 
+                className="group relative rounded-2xl border border-slate-200 bg-white p-4 transition-all hover:border-purple-300 hover:shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-purple-100 text-[10px] font-bold text-purple-800">
+                      {index + 1}
+                    </span>
+                    {status === "approved" ? (
+                      <span className="text-sm font-bold text-slate-900">{med.name}</span>
+                    ) : (
+                      <input
+                        type="text"
+                        value={med.name}
+                        placeholder="Medicine name (e.g. Paracetamol)"
+                        onChange={(e) => updateMedicine(med.id, "name", e.target.value)}
+                        className="text-sm font-bold text-slate-900 placeholder-slate-400 border-b border-transparent focus:border-purple-500 focus:outline-none w-64 sm:w-80"
+                      />
+                    )}
+                    {med.isAiSuggested && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-purple-50 px-1.5 py-0.5 text-[9px] font-semibold text-purple-700 border border-purple-100 print:hidden">
+                        <Sparkles className="h-2.5 w-2.5" /> AI Suggested
+                      </span>
+                    )}
+                  </div>
+
+                  {status !== "approved" && (
+                    <button
+                      type="button"
+                      onClick={() => removeMedicine(med.id)}
+                      title="Remove medicine"
+                      className="text-slate-300 transition hover:text-rose-600 print:hidden"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+
+                {/* Screening result carried from Step 4 (screen only, not printed). */}
+                {med.override && (
+                  <div className="mt-2.5 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] text-rose-900 print:hidden" data-testid={`override-${med.id}`}>
+                    <p className="font-bold"><ShieldAlert className="mr-1 inline h-3.5 w-3.5" />Block overridden by the doctor ({new Date(med.override.at).toLocaleString()})</p>
+                    <p className="mt-0.5"><strong>Reason:</strong> {med.override.reason}</p>
+                    <ul className="mt-0.5 ml-4 list-disc">{med.override.blockedBy.map((b, i) => <li key={i}>{b}</li>)}</ul>
+                  </div>
+                )}
+                {!med.override && med.safety && med.safety.notes.length > 0 && (
+                  <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 print:hidden">
+                    <p className="font-bold"><AlertTriangle className="mr-1 inline h-3.5 w-3.5" />Warnings noted when added</p>
+                    <ul className="mt-0.5 ml-4 list-disc">{med.safety.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+                  </div>
+                )}
+
+                {/* Inline Allergy Conflict Warning if clinician adds or types a medication matching allergies */}
+                {(() => {
+                  const warn = getPrescriptionAllergyWarning(med.name, rx.activePatientContext?.allergies || []);
+                  if (!warn) return null;
+                  return (
+                    <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-800 print:hidden animate-fadeIn">
+                      <AlertTriangle className="h-4 w-4 flex-shrink-0 text-rose-600" />
+                      <span><strong>Safety Warning:</strong> {warn}. Please evaluate clinical tolerance or select an alternative.</span>
+                    </div>
+                  );
+                })()}
+
+                {/* Details Grid */}
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400">Dosage / Strength</label>
+                    {status === "approved" ? (
+                      <span className="font-medium text-slate-700">{med.dosage}</span>
+                    ) : (
+                      <input
+                        type="text"
+                        value={med.dosage}
+                        placeholder="e.g. 500 mg Tablet"
+                        onChange={(e) => updateMedicine(med.id, "dosage", e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-slate-700 focus:border-purple-500 focus:outline-none"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400">Frequency / Regimen</label>
+                    {status === "approved" ? (
+                      <span className="font-medium text-slate-700">{med.frequency}</span>
+                    ) : (
+                      <input
+                        type="text"
+                        value={med.frequency}
+                        placeholder="e.g. 1 Tablet TDS"
+                        onChange={(e) => updateMedicine(med.id, "frequency", e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-slate-700 focus:border-purple-500 focus:outline-none"
+                      />
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-400">Duration</label>
+                    {status === "approved" ? (
+                      <span className="font-medium text-slate-700">{med.duration}</span>
+                    ) : (
+                      <input
+                        type="text"
+                        value={med.duration}
+                        placeholder="e.g. 5 Days"
+                        onChange={(e) => updateMedicine(med.id, "duration", e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-slate-700 focus:border-purple-500 focus:outline-none"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Instructions */}
+                <div className="mt-2.5">
+                  <label className="block text-[10px] font-semibold text-slate-400">Special Instructions / Directions</label>
+                  {status === "approved" ? (
+                    <p className="text-xs text-slate-600 italic">{med.instructions || "As directed."}</p>
+                  ) : (
+                    <input
+                      type="text"
+                      value={med.instructions}
+                      placeholder="e.g. Take after food with plenty of water."
+                      onChange={(e) => updateMedicine(med.id, "instructions", e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1 text-slate-700 focus:border-purple-500 focus:outline-none"
+                    />
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {medicines.length === 0 && (
+              <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+                No medicines yet. Add them from the AI ranking above (Step 4), or click &quot;Add Medicine&quot; below to enter one manually.
+              </div>
+            )}
+          </div>
+
+          {/* Add Medicine Button */}
+          {status !== "approved" && (
+            <div className="print:hidden">
+              <button
+                type="button"
+                onClick={addMedicine}
+                className="inline-flex items-center gap-1.5 rounded-xl border-2 border-dashed border-purple-300 bg-purple-50/50 px-4 py-2 text-xs font-bold text-purple-800 transition hover:bg-purple-100 hover:border-purple-400 active:scale-95"
+              >
+                <Plus className="h-4 w-4" /> Add Another Medication
+              </button>
+            </div>
+          )}
+
+          {/* Clinician Advice & Care Notes */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+            <label className="block text-xs font-bold text-slate-700">General Patient Advice & Follow-up Instructions:</label>
+            {status === "approved" ? (
+              <p className="text-xs text-slate-800 leading-relaxed">{advice}</p>
+            ) : (
+              <textarea
+                value={advice}
+                rows={2}
+                onChange={(e) => {
+                  setAdvice(e.target.value);
+                  persist(medicines, e.target.value, status);
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 focus:border-purple-500 focus:outline-none"
+                placeholder="Enter patient lifestyle, hydration and follow-up advice..."
+              />
+            )}
+          </div>
+        </div>
+
+        {/* ── Prescription Footer with Doctor Signature Stamp ── */}
+        <div className="mt-12 flex flex-col sm:flex-row items-center justify-between border-t-2 border-slate-200 pt-6 gap-6">
+          <div className="text-[10px] text-slate-400 space-y-0.5">
+            <p>Generated via MediTrack Clinical Decision Support &amp; Voice Intelligence</p>
+            <p>Authorized Doctor Prescription · Valid for outpatient dispensing</p>
+            {approvedAt && <p className="font-semibold text-emerald-700">Digitally Verified: {new Date(approvedAt).toLocaleString()}</p>}
+          </div>
+
+          {/* Doctor Official Stamp / Signature Area */}
+          <div className="text-center sm:text-right">
+            <div className="inline-block rounded-xl border-2 border-purple-800/80 p-3 text-purple-900 bg-purple-50/30 -rotate-1 shadow-sm">
+              <p className="text-[9px] font-black uppercase tracking-widest text-purple-800">Verified &amp; Prescribed</p>
+              <p className="mt-1 font-serif text-sm font-bold">{doctorInfo.name}</p>
+              <p className="text-[10px] font-medium text-slate-600">{doctorInfo.qualifications}</p>
+              <p className="text-[9px] font-semibold text-purple-700">{doctorInfo.regNo}</p>
+            </div>
+            <p className="mt-1 text-[9px] text-slate-400">Doctor Signature &amp; Stamp</p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Print Specific Styles ── */}
+      <style jsx global>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #doctor-prescription-sheet, #doctor-prescription-sheet * {
+            visibility: visible !important;
+          }
+          #doctor-prescription-sheet {
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 24px !important;
+            border: none !important;
+            box-shadow: none !important;
+          }
+          header, nav, aside, button, .print\\:hidden {
+            display: none !important;
+          }
+          @page {
+            size: A4 portrait;
+            margin: 15mm;
+          }
+        }
+      `}</style>
+    </div>
+  );
+}

@@ -167,7 +167,33 @@ export function symptomDuration(symptom: Component1Payload["symptoms"][number]):
   return "Duration not reported";
 }
 
+// Voice-model codes and common names for the six supported conditions.
+const SIX_CONDITION_ALIASES: Record<string, HandoffCondition> = {
+  influenza: "influenza", flu: "influenza", seasonal_influenza: "influenza",
+  chickenpox: "chickenpox", chicken_pox: "chickenpox", varicella: "chickenpox",
+  measles: "measles", rubeola: "measles", mumps: "mumps",
+  viral_conjunctivitis: "viral_conjunctivitis", conjunctivitis: "viral_conjunctivitis", pink_eye: "viral_conjunctivitis",
+  viral_gastroenteritis: "viral_gastroenteritis", gastroenteritis: "viral_gastroenteritis",
+};
+
+/** Text for the Step 3 diagnosis field from a selected diagnosis: the canonical name for the six
+ *  supported conditions (so ranking recognises it), otherwise the voice model's own label. */
+export function diagnosisText(code?: string | null, label?: string | null): string {
+  const key = (code ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const six = SIX_CONDITION_ALIASES[key] ?? SIX_CONDITION_ALIASES[(label ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_")];
+  if (six) return conditionLabel(six);
+  return (label ?? "").trim() || key.replaceAll("_", " ");
+}
+
 export function suggestedDiagnosis(payload: Record<string, unknown>): string {
+  // The analysis primary is the diagnosis the doctor selected on the dashboard (live handoff),
+  // so it comes first, including diagnoses outside the six conditions.
+  const member1Primary = (((payload.member1 as Record<string, unknown> | undefined)?.raw_output as Record<string, unknown> | undefined)
+    ?.payload as Record<string, unknown> | undefined)?.primary_diagnosis as Record<string, unknown> | undefined;
+  if (typeof member1Primary?.condition_code === "string" || typeof member1Primary?.condition_label === "string") {
+    const text = diagnosisText(member1Primary.condition_code as string | undefined, member1Primary.condition_label as string | undefined);
+    if (text) return text;
+  }
   const parsed = readComponent1Payload(payload);
   if (!parsed || !parsed.condition_candidates.length) return "";
   const top = parsed.condition_candidates.reduce((best, item) => item.confidence > best.confidence ? item : best);

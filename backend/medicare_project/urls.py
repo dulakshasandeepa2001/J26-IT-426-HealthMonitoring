@@ -27,4 +27,5 @@ urlpatterns = [
     path("api/prescription/", include("medicine_knowledge.urls")),
     path("api/prescription/", include("prescription_review.urls")),
     path("api/prescription/", include("prescription_drafts.urls")),
+    path("api/prescription/", include("clinical_formulary.urls")),
 ]

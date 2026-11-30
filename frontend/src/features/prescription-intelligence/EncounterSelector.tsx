@@ -1,6 +1,7 @@
 "use client";
 import { interfaceText } from "@/lib/productLanguage";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Plus, Check, Loader2 } from "lucide-react";
 import type { usePrescription } from "./usePrescription";
@@ -38,10 +39,57 @@ function ManualVisitForm({ rx, onStatus }: { rx: Prescription; onStatus: (messag
   );
 }
 
-export function EncounterSelector({ rx, allowManualVisit = true }: { rx: Prescription; allowManualVisit?: boolean }) {
+function VisitSummary({ rx }: { rx: Prescription }) {
+  if (!rx.activeConsultation) return null;
+  const details = visitDetails(rx.activeConsultation, rx.activeAnalysis);
+  return (
+    <dl className="grid gap-2 rounded-2xl border border-slate-200 p-3 text-xs sm:grid-cols-2">
+      <div><dt className="font-semibold text-slate-600">Consultation ID</dt><dd className="mt-1 break-all font-mono font-semibold tracking-wide text-purple-700" data-testid="consultation-reference">{consultationReference(rx.activeConsultation.id)}</dd>
+        <details className="mt-2 text-slate-500"><summary className="cursor-pointer">Technical record ID</summary><p className="mt-1 break-all" data-testid="consultation-id">{rx.activeConsultation.id}</p></details>
+      </div>
+      <div><dt className="font-semibold text-slate-600">Visit status</dt><dd className="mt-1">{rx.activeConsultation.is_demo ? "Synthetic research consultation" : "Saved encounter"}</dd></div>
+      <div className="sm:col-span-2"><dt className="font-semibold text-slate-600">Recorded visit reason</dt><dd className="mt-1" data-testid="current-visit-reason">{details?.reason ? interfaceText(details.reason) : "Not recorded"}</dd></div>
+      {details?.complaint && <div className="sm:col-span-2"><dt className="font-semibold text-slate-600">Reported chief complaint — confirm for this visit</dt><dd className="mt-1" data-testid="current-visit-complaint">{details.complaint}</dd></div>}
+    </dl>
+  );
+}
+
+function PatientSummary({ rx }: { rx: Prescription }) {
+  if (!rx.activePatient) return null;
+  return (
+    <div className="rounded-2xl border border-purple-100 bg-purple-50 p-3 text-xs text-purple-900">
+      <p className="font-bold">{rx.activePatient.display_name} · Patient #{rx.activePatient.id}</p>
+      <p className="mt-1">Registered username: {rx.activePatient.username}</p>
+      <p className="mt-1">Registered DOB: {rx.activePatient.birthday ?? "Not recorded"}</p>
+      <p className="mt-1">Age: {rx.activePatient.age_years != null ? `${rx.activePatient.age_years} years` : "Unavailable"}</p>
+      {rx.activePatient.age_years == null && <p className="mt-1 text-amber-800">{rx.activePatient.dob_status === "future" ? "The registered DOB is in the future. Correct the registration record." : "A valid registered DOB is needed to calculate age."}</p>}
+    </div>
+  );
+}
+
+export function EncounterSelector({ rx, allowManualVisit = true, handoffOnly = false }: { rx: Prescription; allowManualVisit?: boolean; handoffOnly?: boolean }) {
   const [savedMessage, setSavedMessage] = useState("");
   const visits = rx.consultations.filter((item) => item.patient === rx.activePatient?.id);
-  const details = rx.activeConsultation ? visitDetails(rx.activeConsultation, rx.activeAnalysis) : null;
+
+  if (handoffOnly) {
+    // The patient arrives from the dashboard's live queue; the doctor does not pick one here.
+    if (rx.loading && !rx.activePatient) return null;
+    if (!rx.activePatient || !rx.activeConsultation) {
+      return (
+        <Unavailable title="No patient opened yet">
+          Open the Doctor Dashboard, call a patient from your live consultation queue, run the voice analysis and press
+          {" "}&quot;Accept &amp; Proceed to Prescription Workspace&quot;. That patient&apos;s details are filled in here automatically.
+          {" "}<Link href="/doctor/dashboard" className="font-bold text-purple-700 underline">Go to Doctor Dashboard</Link>
+        </Unavailable>
+      );
+    }
+    return (
+      <div className="space-y-4">
+        <PatientSummary rx={rx} />
+        <VisitSummary rx={rx} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -66,13 +114,7 @@ export function EncounterSelector({ rx, allowManualVisit = true }: { rx: Prescri
 
       {rx.activePatient && (
         <>
-          <div className="rounded-2xl border border-purple-100 bg-purple-50 p-3 text-xs text-purple-900">
-            <p className="font-bold">{rx.activePatient.display_name} · Patient #{rx.activePatient.id}</p>
-            <p className="mt-1">Registered username: {rx.activePatient.username}</p>
-            <p className="mt-1">Registered DOB: {rx.activePatient.birthday ?? "Not recorded"}</p>
-            <p className="mt-1">Age: {rx.activePatient.age_years != null ? `${rx.activePatient.age_years} years` : "Unavailable"}</p>
-            {rx.activePatient.age_years == null && <p className="mt-1 text-amber-800">{rx.activePatient.dob_status === "future" ? "The registered DOB is in the future. Correct the registration record." : "A valid registered DOB is needed to calculate age."}</p>}
-          </div>
+          <PatientSummary rx={rx} />
 
           <div className="space-y-1.5">
             <label htmlFor="consultation-select" className="text-xs font-semibold text-slate-700">Active encounter / consultation</label>
@@ -87,16 +129,7 @@ export function EncounterSelector({ rx, allowManualVisit = true }: { rx: Prescri
             </select>
           </div>
 
-          {rx.activeConsultation && (
-            <dl className="grid gap-2 rounded-2xl border border-slate-200 p-3 text-xs sm:grid-cols-2">
-              <div><dt className="font-semibold text-slate-600">Consultation ID</dt><dd className="mt-1 break-all font-mono font-semibold tracking-wide text-purple-700" data-testid="consultation-reference">{consultationReference(rx.activeConsultation.id)}</dd>
-                <details className="mt-2 text-slate-500"><summary className="cursor-pointer">Technical record ID</summary><p className="mt-1 break-all" data-testid="consultation-id">{rx.activeConsultation.id}</p></details>
-              </div>
-              <div><dt className="font-semibold text-slate-600">Visit status</dt><dd className="mt-1">{rx.activeConsultation.is_demo ? "Synthetic research consultation" : "Saved encounter"}</dd></div>
-              <div className="sm:col-span-2"><dt className="font-semibold text-slate-600">Recorded visit reason</dt><dd className="mt-1" data-testid="current-visit-reason">{details?.reason ? interfaceText(details.reason) : "Not recorded"}</dd></div>
-              {details?.complaint && <div className="sm:col-span-2"><dt className="font-semibold text-slate-600">Reported chief complaint — confirm for this visit</dt><dd className="mt-1" data-testid="current-visit-complaint">{details.complaint}</dd></div>}
-            </dl>
-          )}
+          <VisitSummary rx={rx} />
 
           {allowManualVisit && <ManualVisitForm key={rx.activeConsultation?.id ?? "no-visit"} rx={rx} onStatus={setSavedMessage} />}
           {savedMessage && <p role="status" className="flex gap-2 text-xs text-emerald-700"><Check className="h-4 w-4" aria-hidden="true" />{savedMessage}</p>}

@@ -149,7 +149,15 @@ CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
 SESSION_COOKIE_HTTPONLY = True
+<<<<<<< Updated upstream
 SESSION_COOKIE_SAMESITE = 'Lax'
+=======
+SESSION_COOKIE_SAMESITE = 'None' if not DEBUG else 'Lax'
+SESSION_COOKIE_SECURE = False
+# Sessions are still written to the database, but reads are served from the
+# in-process cache, saving one remote database round trip on most requests.
+SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'
+>>>>>>> Stashed changes
 
 # Component 1 worker receiver. Keep its key in backend/.env, never in the frontend.
 # An existing active approved admin account can be the service identity; no staff

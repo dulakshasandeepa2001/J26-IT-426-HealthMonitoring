@@ -43,15 +43,37 @@ class DatabaseConfigurationTests(unittest.TestCase):
             'SUPABASE_URL': 'https://unit-test-project.supabase.co',
         }
         values.update(overrides)
-        return lambda key, default='': values.get(key, default)
+
+        def config(key, default='', cast=None):
+            value = values.get(key, default)
+            if cast is bool and isinstance(value, str):
+                return value.strip().lower() in ('1', 'true', 'yes', 'on')
+            return cast(value) if cast and value is not None else value
+        return config
 
     def test_postgresql_is_selected_without_dns_probe(self):
         with patch('socket.gethostbyname', side_effect=AssertionError('DNS selection is forbidden')):
-            database = build_database_config(self.config(), Path('/unit-test'))
+            database = build_database_config(self.config(DB_POOL='false'), Path('/unit-test'))
         self.assertEqual(database['ENGINE'], 'django.db.backends.postgresql')
         self.assertEqual(database['OPTIONS'], {'sslmode': 'require', 'connect_timeout': 10})
-        self.assertEqual(database['CONN_MAX_AGE'], 60)
-        self.assertIs(database['CONN_HEALTH_CHECKS'], True)
+        self.assertEqual(database['CONN_MAX_AGE'], 0)
+        self.assertIs(database['CONN_HEALTH_CHECKS'], False)
+
+    def test_small_shared_pool_is_used_when_psycopg3_is_installed(self):
+        database = build_database_config(self.config(), Path('/unit-test'))
+        pool = database['OPTIONS'].get('pool')
+        try:
+            import psycopg, psycopg_pool  # noqa: F401
+        except ImportError:
+            self.assertIsNone(pool)
+            return
+        self.assertEqual(pool['min_size'], 1)
+        self.assertEqual(pool['max_size'], 4)
+        # Django forbids persistent connections together with a pool.
+        self.assertEqual(database['CONN_MAX_AGE'], 0)
+        # The size is capped well below the Supabase session pooler limit of 15.
+        capped = build_database_config(self.config(DB_POOL_MAX_SIZE='50'), Path('/unit-test'))
+        self.assertEqual(capped['OPTIONS']['pool']['max_size'], 10)
 
     def test_missing_pooler_details_fail_instead_of_selecting_sqlite(self):
         with self.assertRaises(ImproperlyConfigured) as error:

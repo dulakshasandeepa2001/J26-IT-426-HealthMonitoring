@@ -1,0 +1,543 @@
+{
+  "schema_version": "1.0",
+  "version": "six-condition-formulary-2026-11-30-draft2",
+  "status": "pending_advisor_review",
+  "disclaimer": "Draft compiled from standard WHO/CDC guidance and product labelling for research use. Every dose, rule and source link must be verified against the current product label and approved by the medical advisor before clinical use.",
+  "allergy_groups": {
+    "paracetamol": {"label": "Paracetamol / acetaminophen", "terms": ["paracetamol", "acetaminophen", "panadol", "calpol", "tylenol", "apap"]},
+    "nsaid_salicylate": {"label": "NSAIDs and salicylates (cross-reactive)", "terms": ["nsaid", "nsaids", "aspirin", "acetylsalicylic acid", "disprin", "ibuprofen", "brufen", "nurofen", "advil", "motrin", "diclofenac", "voltaren", "naproxen", "mefenamic acid", "ponstan", "ketoprofen", "meloxicam", "salicylate", "salicylates", "bismuth subsalicylate", "pepto-bismol"]},
+    "neuraminidase_inhibitor": {"label": "Neuraminidase inhibitors", "terms": ["oseltamivir", "tamiflu", "zanamivir", "relenza", "peramivir"]},
+    "baloxavir": {"label": "Baloxavir", "terms": ["baloxavir", "xofluza"]},
+    "acyclovir_family": {"label": "Acyclovir / valacyclovir family", "terms": ["acyclovir", "aciclovir", "zovirax", "valacyclovir", "valaciclovir", "valtrex", "famciclovir"]},
+    "chlorphenamine": {"label": "Chlorphenamine (sedating antihistamine)", "terms": ["chlorphenamine", "chlorpheniramine", "piriton"]},
+    "calamine_zinc_oxide": {"label": "Calamine / zinc oxide", "terms": ["calamine", "zinc oxide"]},
+    "vitamin_a": {"label": "Vitamin A / retinol", "terms": ["vitamin a", "retinol", "retinyl palmitate"]},
+    "serotonin_5ht3": {"label": "5-HT3 antagonists", "terms": ["ondansetron", "zofran", "granisetron", "palonosetron"]},
+    "loperamide": {"label": "Loperamide", "terms": ["loperamide", "imodium"]},
+    "dextromethorphan": {"label": "Dextromethorphan", "terms": ["dextromethorphan", "dxm"]},
+    "hypromellose": {"label": "Hypromellose", "terms": ["hypromellose", "hpmc", "hydroxypropyl methylcellulose"]},
+    "carboxymethylcellulose": {"label": "Carboxymethylcellulose / carmellose", "terms": ["carboxymethylcellulose", "carmellose", "cmc"]},
+    "eye_preservative": {"label": "Eye-drop preservative (benzalkonium chloride)", "terms": ["benzalkonium", "benzalkonium chloride", "bak"]},
+    "milk_protein": {"label": "Milk protein / lactose", "terms": ["milk protein", "cow's milk", "cows milk", "lactose"]},
+    "zinc_supplement": {"label": "Zinc supplements", "terms": ["zinc sulfate", "zinc sulphate", "zinc gluconate", "zinc supplement"]},
+    "penicillin": {"label": "Penicillins", "terms": ["penicillin", "amoxicillin", "ampicillin", "co-amoxiclav", "augmentin"]}
+  },
+  "medicines": {
+    "paracetamol": {
+      "name": "Paracetamol",
+      "products": "500 mg tablet; 120 mg/5 ml or 250 mg/5 ml oral liquid",
+      "route": "oral",
+      "role": "Antipyretic / analgesic",
+      "ingredients": ["paracetamol"],
+      "classes": ["analgesic"],
+      "allergy_groups": ["paracetamol"],
+      "min_age_months": 3,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 3, "max_age_months": 144, "dose_type": "per_kg", "amount": 15, "unit": "mg", "max_single_dose": 1000, "interval_hours": 6, "doses_per_day": 4, "duration_days": null, "max_daily_per_kg": 60, "max_daily_amount": 4000, "text": "15 mg/kg every 4-6 hours when needed (maximum 4 doses and 60 mg/kg in 24 hours)"},
+        {"min_age_months": 144, "max_age_months": null, "dose_type": "fixed", "amount_min": 500, "amount": 1000, "unit": "mg", "max_single_dose": 1000, "interval_hours": 4, "doses_per_day": 4, "duration_days": null, "max_daily_amount": 4000, "text": "500 mg-1 g every 4-6 hours when needed (maximum 4 g in 24 hours)"}
+      ],
+      "contraindications": ["Known paracetamol hypersensitivity"],
+      "cautions": ["Hepatic impairment or regular heavy alcohol use", "Check other medicines for hidden paracetamol (combination cold/flu products)", "The existing pilot rule uses a conservative 3 g adult daily maximum; advisor to choose 3 g or 4 g"],
+      "condition_rules": [{"condition": "liver_disease", "severity": "warning", "note": "Liver disease: use a lower maximum daily dose (for adults usually no more than 2-3 g in 24 hours) and avoid in severe impairment."}],
+      "interactions": [{"with": ["warfarin"], "severity": "warning", "note": "Regular paracetamol can raise INR; monitor."}],
+      "sources": [{"title": "DailyMed: acetaminophen labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=acetaminophen", "verified": false}]
+    },
+    "oseltamivir": {
+      "name": "Oseltamivir",
+      "products": "30 mg, 45 mg and 75 mg capsules; 6 mg/ml oral suspension",
+      "route": "oral",
+      "role": "Antiviral (neuraminidase inhibitor)",
+      "ingredients": ["oseltamivir"],
+      "classes": ["antiviral", "neuraminidase_inhibitor"],
+      "allergy_groups": ["neuraminidase_inhibitor"],
+      "min_age_months": 0,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 0, "max_age_months": 12, "dose_type": "per_kg", "amount": 3, "unit": "mg", "max_single_dose": 30, "interval_hours": 12, "doses_per_day": 2, "duration_days": 5, "text": "3 mg/kg twice daily for 5 days (term infants from 2 weeks of age)"},
+        {"min_age_months": 12, "max_age_months": 156, "max_weight_kg": 15, "dose_type": "fixed", "amount": 30, "unit": "mg", "interval_hours": 12, "doses_per_day": 2, "duration_days": 5, "text": "30 mg twice daily for 5 days (15 kg or less)"},
+        {"min_age_months": 12, "max_age_months": 156, "min_weight_kg": 15, "max_weight_kg": 23, "dose_type": "fixed", "amount": 45, "unit": "mg", "interval_hours": 12, "doses_per_day": 2, "duration_days": 5, "text": "45 mg twice daily for 5 days (over 15 kg to 23 kg)"},
+        {"min_age_months": 12, "max_age_months": 156, "min_weight_kg": 23, "max_weight_kg": 40, "dose_type": "fixed", "amount": 60, "unit": "mg", "interval_hours": 12, "doses_per_day": 2, "duration_days": 5, "text": "60 mg twice daily for 5 days (over 23 kg to 40 kg)"},
+        {"min_age_months": 12, "max_age_months": 156, "min_weight_kg": 40, "dose_type": "fixed", "amount": 75, "unit": "mg", "interval_hours": 12, "doses_per_day": 2, "duration_days": 5, "text": "75 mg twice daily for 5 days (over 40 kg)"},
+        {"min_age_months": 156, "max_age_months": null, "dose_type": "fixed", "amount": 75, "unit": "mg", "interval_hours": 12, "doses_per_day": 2, "duration_days": 5, "text": "75 mg twice daily for 5 days"}
+      ],
+      "contraindications": ["Known oseltamivir hypersensitivity"],
+      "cautions": ["Renal impairment needs dose reduction (creatinine clearance 30-60 ml/min: 30 mg twice daily in adults)", "Watch for neuropsychiatric events, especially in children"],
+      "condition_rules": [{"condition": "kidney_disease", "severity": "warning", "note": "Kidney disease: reduce the dose by creatinine clearance (30-60 ml/min: 30 mg twice daily in adults); specialist advice below 30 ml/min."}],
+      "interactions": [{"with": ["live attenuated influenza vaccine", "laiv"], "severity": "warning", "note": "Antivirals can reduce the response to the live intranasal influenza vaccine; check timing."}],
+      "sources": [{"title": "DailyMed: oseltamivir labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=oseltamivir", "verified": false}]
+    },
+    "zanamivir": {
+      "name": "Zanamivir",
+      "products": "5 mg per blister inhalation powder (Diskhaler)",
+      "route": "inhalation",
+      "role": "Antiviral (neuraminidase inhibitor, inhaled)",
+      "ingredients": ["zanamivir"],
+      "classes": ["antiviral", "neuraminidase_inhibitor"],
+      "allergy_groups": ["neuraminidase_inhibitor", "milk_protein"],
+      "min_age_months": 84,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 84, "max_age_months": null, "dose_type": "fixed", "amount": 10, "unit": "mg", "interval_hours": 12, "doses_per_day": 2, "duration_days": 5, "text": "10 mg (2 inhalations) twice daily for 5 days"}
+      ],
+      "contraindications": ["Known zanamivir hypersensitivity", "Milk protein allergy (the powder contains lactose)"],
+      "cautions": ["Asthma or COPD: risk of serious bronchospasm; generally not recommended", "Check local availability"],
+      "condition_rules": [{"condition": "asthma_copd", "severity": "block", "note": "Asthma or COPD: inhaled zanamivir can cause serious bronchospasm; not recommended."}],
+      "interactions": [{"with": ["live attenuated influenza vaccine", "laiv"], "severity": "warning", "note": "Can reduce the response to the live intranasal influenza vaccine; check timing."}],
+      "sources": [{"title": "DailyMed: zanamivir labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=zanamivir", "verified": false}]
+    },
+    "baloxavir": {
+      "name": "Baloxavir marboxil",
+      "products": "20 mg, 40 mg and 80 mg tablets; granules for oral suspension",
+      "route": "oral",
+      "role": "Antiviral (single-dose cap-dependent endonuclease inhibitor)",
+      "ingredients": ["baloxavir marboxil"],
+      "classes": ["antiviral"],
+      "allergy_groups": ["baloxavir"],
+      "min_age_months": 60,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 60, "max_age_months": null, "max_weight_kg": 20, "max_weight_exclusive": true, "dose_type": "per_kg", "amount": 2, "unit": "mg", "max_single_dose": 40, "interval_hours": null, "doses_per_day": 1, "duration_days": 1, "text": "2 mg/kg as a single dose (under 20 kg)"},
+        {"min_age_months": 60, "max_age_months": null, "min_weight_kg": 20, "min_weight_inclusive": true, "max_weight_kg": 80, "max_weight_exclusive": true, "dose_type": "fixed", "amount": 40, "unit": "mg", "interval_hours": null, "doses_per_day": 1, "duration_days": 1, "text": "40 mg as a single dose (20 kg to under 80 kg)"},
+        {"min_age_months": 60, "max_age_months": null, "min_weight_kg": 80, "min_weight_inclusive": true, "dose_type": "fixed", "amount": 80, "unit": "mg", "interval_hours": null, "doses_per_day": 1, "duration_days": 1, "text": "80 mg as a single dose (80 kg or more)"}
+      ],
+      "contraindications": ["Known baloxavir hypersensitivity"],
+      "cautions": ["Check local availability and registration"],
+      "condition_rules": [{"condition": "pregnancy", "severity": "block", "note": "Pregnancy or breastfeeding: not recommended (insufficient safety data); oseltamivir is preferred."}],
+      "interactions": [{"with": ["antacid", "calcium", "iron", "magnesium", "zinc", "laxative", "dairy"], "severity": "warning", "note": "Polyvalent cations (antacids, laxatives, calcium/iron/zinc supplements, dairy drinks) reduce absorption; separate dosing."}],
+      "sources": [{"title": "DailyMed: baloxavir labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=baloxavir", "verified": false}]
+    },
+    "dextromethorphan": {
+      "name": "Dextromethorphan",
+      "products": "15 mg/5 ml syrup",
+      "route": "oral",
+      "role": "Antitussive (dry cough)",
+      "ingredients": ["dextromethorphan"],
+      "classes": ["antitussive"],
+      "allergy_groups": ["dextromethorphan"],
+      "min_age_months": 72,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 72, "max_age_months": 144, "dose_type": "fixed", "amount_min": 5, "amount": 10, "unit": "mg", "interval_hours": 4, "doses_per_day": 6, "duration_days": null, "max_daily_amount": 60, "text": "5-10 mg every 4 hours when needed (maximum 60 mg in 24 hours)"},
+        {"min_age_months": 144, "max_age_months": null, "dose_type": "fixed", "amount_min": 10, "amount": 20, "unit": "mg", "interval_hours": 4, "doses_per_day": 6, "duration_days": null, "max_daily_amount": 120, "text": "10-20 mg every 4 hours when needed (maximum 120 mg in 24 hours)"}
+      ],
+      "contraindications": ["Known dextromethorphan hypersensitivity", "Taking or recently stopped (within 14 days) an MAO inhibitor"],
+      "cautions": ["Not for productive (wet) cough", "Limited evidence of benefit; optional symptomatic use only"],
+      "condition_rules": [{"condition": "pregnancy", "severity": "warning", "note": "Pregnancy or breastfeeding: limited data; use only if clearly needed."}, {"condition": "liver_disease", "severity": "warning", "note": "Liver disease: reduced clearance; use the lowest dose."}],
+      "interactions": [
+        {"with": ["phenelzine", "tranylcypromine", "isocarboxazid", "selegiline", "linezolid", "maoi", "mao inhibitor"], "severity": "block", "note": "Serious serotonin toxicity risk with MAO inhibitors."},
+        {"with": ["fluoxetine", "paroxetine", "sertraline", "citalopram", "escitalopram", "venlafaxine", "duloxetine", "ssri", "snri"], "severity": "warning", "note": "Possible serotonin toxicity; fluoxetine/paroxetine also raise dextromethorphan levels."}
+      ],
+      "sources": [{"title": "DailyMed: dextromethorphan labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=dextromethorphan", "verified": false}]
+    },
+    "acyclovir": {
+      "name": "Acyclovir",
+      "products": "200 mg, 400 mg and 800 mg tablets; 200 mg/5 ml oral suspension",
+      "route": "oral",
+      "role": "Antiviral (varicella-zoster)",
+      "ingredients": ["acyclovir"],
+      "classes": ["antiviral"],
+      "allergy_groups": ["acyclovir_family"],
+      "min_age_months": 24,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 24, "max_age_months": 216, "max_weight_kg": 40, "dose_type": "per_kg", "amount": 20, "unit": "mg", "max_single_dose": 800, "interval_hours": 6, "doses_per_day": 4, "duration_days": 5, "text": "20 mg/kg (maximum 800 mg) 4 times daily for 5 days (40 kg or less)"},
+        {"min_age_months": 24, "max_age_months": 216, "min_weight_kg": 40, "dose_type": "fixed", "amount": 800, "unit": "mg", "interval_hours": 6, "doses_per_day": 4, "duration_days": 5, "text": "800 mg 4 times daily for 5 days (over 40 kg)"},
+        {"min_age_months": 216, "max_age_months": null, "dose_type": "fixed", "amount": 800, "unit": "mg", "interval_hours": 6, "doses_per_day": 4, "duration_days": 5, "text": "800 mg 4 times daily for 5 days (UK practice uses 800 mg 5 times daily for 7 days; advisor to choose)"}
+      ],
+      "contraindications": ["Known acyclovir or valacyclovir hypersensitivity"],
+      "cautions": ["Renal impairment needs dose adjustment", "Keep well hydrated", "Start within 24 hours of rash onset"],
+      "condition_rules": [{"condition": "kidney_disease", "severity": "warning", "note": "Kidney disease: dose interval must be extended by creatinine clearance; keep well hydrated (risk of crystal nephropathy)."}, {"condition": "pregnancy", "severity": "warning", "note": "Chickenpox in pregnancy can be severe: needs urgent specialist review before treatment decisions."}],
+      "interactions": [
+        {"with": ["varicella vaccine", "zoster vaccine", "live varicella vaccine"], "severity": "warning", "note": "Antivirals can reduce live varicella vaccine effectiveness; check timing."},
+        {"with": ["gentamicin", "amikacin", "vancomycin", "ciclosporin", "cyclosporine", "tacrolimus", "methotrexate"], "severity": "warning", "note": "Additive kidney toxicity risk; monitor renal function."}
+      ],
+      "sources": [{"title": "DailyMed: acyclovir labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=acyclovir", "verified": false}]
+    },
+    "valacyclovir": {
+      "name": "Valacyclovir",
+      "products": "500 mg and 1 g tablets",
+      "route": "oral",
+      "role": "Antiviral (varicella-zoster, acyclovir prodrug)",
+      "ingredients": ["valacyclovir"],
+      "classes": ["antiviral"],
+      "allergy_groups": ["acyclovir_family"],
+      "min_age_months": 24,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 24, "max_age_months": 216, "dose_type": "per_kg", "amount": 20, "unit": "mg", "max_single_dose": 1000, "interval_hours": 8, "doses_per_day": 3, "duration_days": 5, "text": "20 mg/kg (maximum 1 g) 3 times daily for 5 days"},
+        {"min_age_months": 216, "max_age_months": null, "dose_type": "fixed", "amount": 1000, "unit": "mg", "interval_hours": 8, "doses_per_day": 3, "duration_days": 5, "text": "1 g 3 times daily for 5-7 days (adult use; advisor to confirm)"}
+      ],
+      "contraindications": ["Known valacyclovir or acyclovir hypersensitivity"],
+      "cautions": ["Renal impairment needs dose adjustment", "Start within 24 hours of rash onset"],
+      "condition_rules": [{"condition": "kidney_disease", "severity": "warning", "note": "Kidney disease: dose must be reduced by creatinine clearance (risk of neurotoxicity)."}, {"condition": "pregnancy", "severity": "warning", "note": "Chickenpox in pregnancy can be severe: needs urgent specialist review; acyclovir has more pregnancy data."}],
+      "interactions": [{"with": ["varicella vaccine", "zoster vaccine", "live varicella vaccine"], "severity": "warning", "note": "Antivirals can reduce live varicella vaccine effectiveness; check timing."}],
+      "sources": [{"title": "DailyMed: valacyclovir labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=valacyclovir", "verified": false}]
+    },
+    "calamine_lotion": {
+      "name": "Calamine lotion",
+      "products": "Calamine with zinc oxide lotion",
+      "route": "topical",
+      "role": "Topical antipruritic (itch relief)",
+      "ingredients": ["calamine", "zinc oxide"],
+      "classes": ["topical_antipruritic"],
+      "allergy_groups": ["calamine_zinc_oxide"],
+      "min_age_months": 24,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 24, "max_age_months": null, "dose_type": "instruction", "text": "Shake well; apply thinly to itchy spots when needed"}
+      ],
+      "contraindications": ["Known calamine or zinc oxide hypersensitivity"],
+      "cautions": ["External use only; avoid eyes and mucous membranes", "Minimum age 2 years is a conservative pilot scope, not a label restriction"],
+      "condition_rules": [],
+      "interactions": [],
+      "sources": [{"title": "DailyMed: calamine labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=calamine", "verified": false}]
+    },
+    "chlorphenamine": {
+      "name": "Chlorphenamine",
+      "products": "4 mg tablet; 2 mg/5 ml oral solution",
+      "route": "oral",
+      "role": "Sedating antihistamine (night-time itch)",
+      "ingredients": ["chlorphenamine"],
+      "classes": ["antihistamine"],
+      "allergy_groups": ["chlorphenamine"],
+      "min_age_months": 24,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 24, "max_age_months": 72, "dose_type": "fixed", "amount": 1, "unit": "mg", "interval_hours": 4, "doses_per_day": 6, "duration_days": null, "max_daily_amount": 6, "text": "1 mg every 4-6 hours (maximum 6 mg in 24 hours)"},
+        {"min_age_months": 72, "max_age_months": 144, "dose_type": "fixed", "amount": 2, "unit": "mg", "interval_hours": 4, "doses_per_day": 6, "duration_days": null, "max_daily_amount": 12, "text": "2 mg every 4-6 hours (maximum 12 mg in 24 hours)"},
+        {"min_age_months": 144, "max_age_months": null, "dose_type": "fixed", "amount": 4, "unit": "mg", "interval_hours": 4, "doses_per_day": 6, "duration_days": null, "max_daily_amount": 24, "text": "4 mg every 4-6 hours (maximum 24 mg in 24 hours)"}
+      ],
+      "contraindications": ["Known chlorphenamine hypersensitivity"],
+      "cautions": ["Drowsiness; avoid driving", "Angle-closure glaucoma, urinary retention, epilepsy"],
+      "condition_rules": [{"condition": "pregnancy", "severity": "warning", "note": "Pregnancy (third trimester) or breastfeeding: sedating antihistamine; can cause drowsiness in the infant."}, {"condition": "liver_disease", "severity": "warning", "note": "Severe liver disease: avoid (excess sedation)."}],
+      "interactions": [
+        {"with": ["phenelzine", "tranylcypromine", "isocarboxazid", "maoi", "mao inhibitor"], "severity": "warning", "note": "MAO inhibitors increase antimuscarinic effects."},
+        {"with": ["diazepam", "lorazepam", "alprazolam", "zolpidem", "codeine", "tramadol", "alcohol", "benzodiazepine", "opioid"], "severity": "warning", "note": "Additive sedation."}
+      ],
+      "sources": [{"title": "DailyMed: chlorpheniramine labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=chlorpheniramine", "verified": false}]
+    },
+    "vitamin_a": {
+      "name": "Vitamin A (retinol)",
+      "products": "50,000 IU, 100,000 IU and 200,000 IU capsules",
+      "route": "oral",
+      "role": "Measles treatment supplement (WHO)",
+      "ingredients": ["vitamin a"],
+      "classes": ["vitamin"],
+      "allergy_groups": ["vitamin_a"],
+      "min_age_months": 0,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 0, "max_age_months": 6, "dose_type": "fixed", "amount": 50000, "unit": "IU", "interval_hours": 24, "doses_per_day": 1, "duration_days": 2, "text": "50,000 IU once daily for 2 days"},
+        {"min_age_months": 6, "max_age_months": 12, "dose_type": "fixed", "amount": 100000, "unit": "IU", "interval_hours": 24, "doses_per_day": 1, "duration_days": 2, "text": "100,000 IU once daily for 2 days"},
+        {"min_age_months": 12, "max_age_months": null, "dose_type": "fixed", "amount": 200000, "unit": "IU", "interval_hours": 24, "doses_per_day": 1, "duration_days": 2, "text": "200,000 IU once daily for 2 days (third dose 2-4 weeks later if eye signs of vitamin A deficiency)"}
+      ],
+      "contraindications": ["Known vitamin A hypersensitivity"],
+      "cautions": ["WHO recommendation is for children; adult and pregnancy use need doctor review (high doses are teratogenic)"],
+      "condition_rules": [{"condition": "pregnancy", "severity": "block", "note": "Pregnancy: high-dose vitamin A is teratogenic; do not give treatment doses."}, {"condition": "liver_disease", "severity": "warning", "note": "Liver disease: risk of vitamin A toxicity; doctor review needed."}],
+      "interactions": [],
+      "sources": [{"title": "DailyMed: vitamin A labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=vitamin+a", "verified": false}]
+    },
+    "saline_nasal_drops": {
+      "name": "Sodium chloride 0.9% nasal drops",
+      "products": "0.9% sodium chloride nasal drops",
+      "route": "nasal",
+      "role": "Supportive (nasal congestion)",
+      "ingredients": ["sodium chloride"],
+      "classes": ["supportive"],
+      "allergy_groups": [],
+      "min_age_months": 0,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 0, "max_age_months": null, "dose_type": "instruction", "text": "1-2 drops into each nostril when needed"}
+      ],
+      "contraindications": [],
+      "cautions": [],
+      "condition_rules": [],
+      "interactions": [],
+      "sources": [{"title": "DailyMed: saline nasal labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=saline+nasal", "verified": false}]
+    },
+    "ibuprofen": {
+      "name": "Ibuprofen",
+      "products": "200 mg and 400 mg tablets; 100 mg/5 ml oral suspension",
+      "route": "oral",
+      "role": "NSAID (pain and inflammation)",
+      "ingredients": ["ibuprofen"],
+      "classes": ["nsaid"],
+      "allergy_groups": ["nsaid_salicylate"],
+      "min_age_months": 3,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 3, "max_age_months": 144, "dose_type": "per_kg", "amount_min": 5, "amount": 10, "unit": "mg", "max_single_dose": 400, "interval_hours": 6, "doses_per_day": 4, "duration_days": null, "max_daily_per_kg": 30, "max_daily_amount": 1200, "text": "5-10 mg/kg every 6-8 hours with food (maximum 30 mg/kg in 24 hours)"},
+        {"min_age_months": 144, "max_age_months": null, "dose_type": "fixed", "amount_min": 200, "amount": 400, "unit": "mg", "max_single_dose": 400, "interval_hours": 6, "doses_per_day": 3, "duration_days": null, "max_daily_amount": 1200, "text": "200-400 mg every 6-8 hours with food (maximum 1.2 g in 24 hours)"}
+      ],
+      "contraindications": ["NSAID or aspirin hypersensitivity, including NSAID-induced asthma", "Active peptic ulcer or gastrointestinal bleeding", "Severe kidney, liver or heart failure", "Pregnancy from 20 weeks"],
+      "cautions": ["Dehydration (kidney injury risk)", "Asthma", "Weight under 5 kg"],
+      "condition_rules": [{"condition": "kidney_disease", "severity": "block", "note": "Kidney disease: NSAIDs reduce kidney blood flow and can cause acute kidney injury; avoid."}, {"condition": "pregnancy", "severity": "block", "note": "Pregnancy: avoid NSAIDs (especially from 20 weeks: fetal kidney and ductus arteriosus effects); paracetamol is preferred."}, {"condition": "asthma_copd", "severity": "warning", "note": "Asthma: NSAIDs can trigger bronchospasm in NSAID-sensitive asthma; ask about previous reactions."}, {"condition": "liver_disease", "severity": "warning", "note": "Severe liver disease: avoid NSAIDs (bleeding and kidney risk)."}],
+      "interactions": [
+        {"with": ["warfarin", "apixaban", "rivaroxaban", "dabigatran", "clopidogrel", "anticoagulant"], "severity": "block", "note": "Bleeding risk with anticoagulants/antiplatelets."},
+        {"with": ["aspirin"], "severity": "warning", "note": "Increased gastrointestinal bleeding; may reduce aspirin's antiplatelet effect."},
+        {"with": ["lisinopril", "enalapril", "losartan", "valsartan", "furosemide", "hydrochlorothiazide", "ace inhibitor", "arb", "diuretic"], "severity": "warning", "note": "Kidney injury risk and reduced blood-pressure control."},
+        {"with": ["lithium", "methotrexate"], "severity": "warning", "note": "Raised lithium/methotrexate levels."},
+        {"with": ["prednisolone", "fluoxetine", "sertraline", "ssri", "corticosteroid"], "severity": "warning", "note": "Increased gastrointestinal bleeding risk."}
+      ],
+      "sources": [{"title": "DailyMed: ibuprofen labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=ibuprofen", "verified": false}]
+    },
+    "hypromellose_eye_drops": {
+      "name": "Hypromellose 0.3% eye drops",
+      "products": "0.3% hypromellose eye drops (preserved or preservative-free)",
+      "route": "ophthalmic",
+      "role": "Lubricant (artificial tears)",
+      "ingredients": ["hypromellose"],
+      "classes": ["ocular_lubricant"],
+      "allergy_groups": ["hypromellose", "eye_preservative"],
+      "min_age_months": 0,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 0, "max_age_months": null, "dose_type": "instruction", "text": "1-2 drops into the affected eye(s) when needed, about 4 times daily"}
+      ],
+      "contraindications": ["Known hypromellose hypersensitivity"],
+      "cautions": ["Remove contact lenses", "Use preservative-free drops for frequent use or benzalkonium sensitivity"],
+      "condition_rules": [],
+      "interactions": [],
+      "sources": [{"title": "DailyMed: hypromellose ophthalmic labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=hypromellose", "verified": false}]
+    },
+    "cmc_eye_drops": {
+      "name": "Carboxymethylcellulose 0.5% eye drops",
+      "products": "0.5% carboxymethylcellulose sodium eye drops",
+      "route": "ophthalmic",
+      "role": "Lubricant (artificial tears)",
+      "ingredients": ["carboxymethylcellulose"],
+      "classes": ["ocular_lubricant"],
+      "allergy_groups": ["carboxymethylcellulose", "eye_preservative"],
+      "min_age_months": 0,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 0, "max_age_months": null, "dose_type": "instruction", "text": "1-2 drops into the affected eye(s) when needed, about 4 times daily"}
+      ],
+      "contraindications": ["Known carboxymethylcellulose hypersensitivity"],
+      "cautions": ["Remove contact lenses", "Use preservative-free drops for frequent use or benzalkonium sensitivity"],
+      "condition_rules": [],
+      "interactions": [],
+      "sources": [{"title": "DailyMed: carboxymethylcellulose ophthalmic labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=carboxymethylcellulose", "verified": false}]
+    },
+    "ors": {
+      "name": "Oral rehydration salts (low osmolarity)",
+      "products": "WHO low-osmolarity ORS sachet",
+      "route": "oral",
+      "role": "Rehydration",
+      "ingredients": ["sodium chloride", "glucose", "potassium chloride", "trisodium citrate"],
+      "classes": ["rehydration"],
+      "allergy_groups": [],
+      "min_age_months": 0,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 0, "max_age_months": 24, "dose_type": "instruction", "text": "50-100 ml after each loose stool; keep breastfeeding"},
+        {"min_age_months": 24, "max_age_months": 120, "dose_type": "instruction", "text": "100-200 ml after each loose stool"},
+        {"min_age_months": 120, "max_age_months": null, "dose_type": "instruction", "text": "As much as wanted (about 200-400 ml) after each loose stool"}
+      ],
+      "contraindications": [],
+      "cautions": ["Fluid restriction from heart or kidney disease needs doctor review", "Mix exactly with the stated volume of clean water"],
+      "condition_rules": [{"condition": "kidney_disease", "severity": "warning", "note": "Kidney disease: fluid and potassium limits may apply; doctor review needed."}],
+      "interactions": [],
+      "sources": [{"title": "WHO: diarrhoeal disease fact sheet", "url": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease", "verified": false}]
+    },
+    "zinc": {
+      "name": "Zinc sulfate",
+      "products": "20 mg dispersible tablet",
+      "route": "oral",
+      "role": "Diarrhoea treatment supplement for children (WHO)",
+      "ingredients": ["zinc sulfate"],
+      "classes": ["mineral"],
+      "allergy_groups": ["zinc_supplement"],
+      "min_age_months": 0,
+      "max_age_months": 60,
+      "dose_rules": [
+        {"min_age_months": 0, "max_age_months": 6, "dose_type": "fixed", "amount": 10, "unit": "mg", "interval_hours": 24, "doses_per_day": 1, "duration_days": 14, "text": "10 mg once daily for 10-14 days"},
+        {"min_age_months": 6, "max_age_months": 60, "dose_type": "fixed", "amount": 20, "unit": "mg", "interval_hours": 24, "doses_per_day": 1, "duration_days": 14, "text": "20 mg once daily for 10-14 days"}
+      ],
+      "contraindications": ["Known zinc supplement hypersensitivity"],
+      "cautions": ["WHO recommendation is for children under 5; not routine in older children or adults"],
+      "condition_rules": [{"condition": "kidney_disease", "severity": "warning", "note": "Kidney disease: zinc can accumulate; doctor review needed."}],
+      "interactions": [{"with": ["doxycycline", "tetracycline", "ciprofloxacin", "levofloxacin", "quinolone"], "severity": "warning", "note": "Zinc reduces absorption; separate dosing."}],
+      "sources": [{"title": "WHO: diarrhoeal disease fact sheet", "url": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease", "verified": false}]
+    },
+    "ondansetron": {
+      "name": "Ondansetron",
+      "products": "4 mg orally disintegrating tablet; 4 mg/5 ml oral solution",
+      "route": "oral",
+      "role": "Antiemetic (when vomiting prevents oral rehydration)",
+      "ingredients": ["ondansetron"],
+      "classes": ["antiemetic"],
+      "allergy_groups": ["serotonin_5ht3"],
+      "min_age_months": 6,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 6, "max_age_months": null, "min_weight_kg": 8, "min_weight_inclusive": true, "max_weight_kg": 15, "dose_type": "fixed", "amount": 2, "unit": "mg", "interval_hours": null, "doses_per_day": 1, "duration_days": 1, "text": "2 mg as a single dose (8-15 kg)"},
+        {"min_age_months": 6, "max_age_months": null, "min_weight_kg": 15, "max_weight_kg": 30, "dose_type": "fixed", "amount": 4, "unit": "mg", "interval_hours": null, "doses_per_day": 1, "duration_days": 1, "text": "4 mg as a single dose (over 15 kg to 30 kg)"},
+        {"min_age_months": 6, "max_age_months": null, "min_weight_kg": 30, "dose_type": "fixed", "amount": 8, "unit": "mg", "interval_hours": null, "doses_per_day": 1, "duration_days": 1, "text": "8 mg as a single dose (over 30 kg)"}
+      ],
+      "contraindications": ["Known 5-HT3 antagonist hypersensitivity", "Taking apomorphine", "Congenital long QT syndrome"],
+      "cautions": ["Electrolyte imbalance from vomiting/diarrhoea raises QT risk", "Hepatic impairment", "Under 8 kg: no encoded dose; doctor decision"],
+      "condition_rules": [{"condition": "liver_disease", "severity": "warning", "note": "Severe liver disease: maximum 8 mg in 24 hours."}, {"condition": "pregnancy", "severity": "warning", "note": "Pregnancy (first trimester): small possible risk of oral clefts; use only if clearly needed."}],
+      "interactions": [
+        {"with": ["apomorphine"], "severity": "block", "note": "Profound hypotension and loss of consciousness."},
+        {"with": ["amiodarone", "sotalol", "citalopram", "escitalopram", "haloperidol", "erythromycin", "azithromycin", "clarithromycin", "methadone", "qt"], "severity": "warning", "note": "Additive QT prolongation."}
+      ],
+      "sources": [{"title": "DailyMed: ondansetron labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=ondansetron", "verified": false}]
+    },
+    "loperamide": {
+      "name": "Loperamide",
+      "products": "2 mg capsule",
+      "route": "oral",
+      "role": "Antidiarrhoeal (adults and adolescents only)",
+      "ingredients": ["loperamide"],
+      "classes": ["antidiarrhoeal"],
+      "allergy_groups": ["loperamide"],
+      "min_age_months": 144,
+      "max_age_months": null,
+      "dose_rules": [
+        {"min_age_months": 144, "max_age_months": null, "dose_type": "fixed", "amount_min": 2, "amount": 4, "unit": "mg", "interval_hours": null, "doses_per_day": null, "duration_days": 2, "max_daily_amount": 8, "text": "4 mg first, then 2 mg after each loose stool (maximum 8 mg in 24 hours; labelling varies, advisor to set)"}
+      ],
+      "contraindications": ["Known loperamide hypersensitivity", "Blood in stool or high fever (possible invasive infection)", "Suspected bacterial colitis"],
+      "cautions": ["Not for children under 12 years", "Stop if no improvement within 48 hours"],
+      "condition_rules": [{"condition": "pregnancy", "severity": "warning", "note": "Pregnancy (first trimester) or breastfeeding: avoid unless clearly needed."}, {"condition": "liver_disease", "severity": "warning", "note": "Liver disease: higher exposure; watch for constipation and CNS effects."}],
+      "interactions": [{"with": ["ritonavir", "itraconazole", "ketoconazole", "clarithromycin", "quinidine", "qt"], "severity": "warning", "note": "Raised loperamide levels and QT risk."}],
+      "sources": [{"title": "DailyMed: loperamide labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=loperamide", "verified": false}]
+    },
+    "aspirin": {
+      "name": "Aspirin",
+      "products": "Reference entry only (not a candidate)",
+      "route": "oral",
+      "role": "Salicylate NSAID (recognised so manual entries can be checked)",
+      "ingredients": ["aspirin"],
+      "classes": ["nsaid", "salicylate"],
+      "allergy_groups": ["nsaid_salicylate"],
+      "min_age_months": 192,
+      "max_age_months": null,
+      "reference_only": true,
+      "dose_rules": [],
+      "contraindications": ["Under 16 years (Reye's syndrome)", "NSAID or aspirin hypersensitivity"],
+      "cautions": [],
+      "condition_rules": [],
+      "interactions": [],
+      "sources": [{"title": "DailyMed: aspirin labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=aspirin", "verified": false}]
+    },
+    "bismuth_subsalicylate": {
+      "name": "Bismuth subsalicylate",
+      "products": "Reference entry only (not a candidate)",
+      "route": "oral",
+      "role": "Salicylate antidiarrhoeal (recognised so manual entries can be checked)",
+      "ingredients": ["bismuth subsalicylate"],
+      "classes": ["salicylate"],
+      "allergy_groups": ["nsaid_salicylate"],
+      "min_age_months": 192,
+      "max_age_months": null,
+      "reference_only": true,
+      "dose_rules": [],
+      "contraindications": ["Under 16 years (salicylate, Reye's syndrome)", "Aspirin or NSAID hypersensitivity"],
+      "cautions": [],
+      "condition_rules": [],
+      "interactions": [],
+      "sources": [{"title": "DailyMed: bismuth subsalicylate labels", "url": "https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=bismuth+subsalicylate", "verified": false}]
+    }
+  },
+  "conditions": {
+    "influenza": {
+      "label": "Influenza",
+      "candidates": [
+        {"medicine": "oseltamivir", "priority": 1, "purpose": "Antiviral treatment", "when": "Within 48 hours of symptom onset; any time if severe, hospitalised or high-risk"},
+        {"medicine": "paracetamol", "priority": 1, "purpose": "Fever and body aches", "when": "When fever or aches are present"},
+        {"medicine": "zanamivir", "priority": 3, "purpose": "Alternative antiviral", "when": "If oseltamivir cannot be used; avoid in asthma/COPD"},
+        {"medicine": "baloxavir", "priority": 3, "purpose": "Alternative single-dose antiviral", "when": "If available and oseltamivir cannot be used"},
+        {"medicine": "dextromethorphan", "priority": 3, "purpose": "Troublesome dry cough", "when": "Optional; dry cough disturbing sleep"}
+      ],
+      "exclusions": [
+        {"class": "salicylate", "max_age_months": 192, "severity": "block", "reason": "Aspirin/salicylates under 16 years: risk of Reye's syndrome in viral illness"}
+      ],
+      "not_recommended": ["Antibiotics unless a bacterial complication is diagnosed", "Cetirizine (no evidence of benefit for influenza)"],
+      "advice": ["Rest and plenty of fluids", "Stay home until 24 hours without fever", "Cover coughs and sneezes; wash hands"],
+      "red_flags": ["Difficulty breathing or chest pain", "Confusion or seizures", "Fever not improving after 3 days or returning", "Severe dehydration"],
+      "sources": [{"title": "CDC: influenza antiviral guidance for clinicians", "url": "https://www.cdc.gov/flu/hcp/antivirals/summary-clinicians.html", "verified": false}]
+    },
+    "chickenpox": {
+      "label": "Chickenpox",
+      "candidates": [
+        {"medicine": "acyclovir", "priority": 1, "purpose": "Antiviral treatment", "when": "Start within 24 hours of rash; recommended from 13 years and for higher-risk patients, not routine in healthy children"},
+        {"medicine": "calamine_lotion", "priority": 1, "purpose": "Itch relief", "when": "For itchy spots"},
+        {"medicine": "paracetamol", "priority": 1, "purpose": "Fever", "when": "When fever is present"},
+        {"medicine": "valacyclovir", "priority": 2, "purpose": "Alternative antiviral", "when": "Instead of acyclovir when preferred"},
+        {"medicine": "chlorphenamine", "priority": 2, "purpose": "Night-time itch", "when": "Itching disturbing sleep"}
+      ],
+      "exclusions": [
+        {"class": "salicylate", "max_age_months": 192, "severity": "block", "reason": "Aspirin/salicylates under 16 years: Reye's syndrome risk"},
+        {"class": "salicylate", "min_age_months": 192, "severity": "warning", "reason": "Salicylates are generally avoided in chickenpox"},
+        {"class": "nsaid", "severity": "block", "reason": "NSAIDs in chickenpox: risk of severe skin and soft-tissue infection"}
+      ],
+      "not_recommended": ["Aspirin", "Ibuprofen and other NSAIDs"],
+      "advice": ["Keep nails short; avoid scratching", "Stay away from others until all spots have crusted"],
+      "red_flags": ["Difficulty breathing", "Red, hot, painful or swollen skin around spots", "Confusion, severe headache or unsteadiness", "Pregnant, newborn or immunocompromised patient"],
+      "sources": [{"title": "CDC: clinical overview of chickenpox", "url": "https://www.cdc.gov/chickenpox/hcp/clinical-overview/index.html", "verified": false}]
+    },
+    "measles": {
+      "label": "Measles",
+      "candidates": [
+        {"medicine": "vitamin_a", "priority": 1, "purpose": "Reduce complications (WHO)", "when": "For every child with measles, age-based dose"},
+        {"medicine": "paracetamol", "priority": 1, "purpose": "Fever", "when": "When fever is present"},
+        {"medicine": "ors", "priority": 2, "purpose": "Rehydration", "when": "If diarrhoea or poor intake"},
+        {"medicine": "saline_nasal_drops", "priority": 3, "purpose": "Nasal congestion", "when": "Optional"}
+      ],
+      "exclusions": [
+        {"class": "salicylate", "max_age_months": 192, "severity": "block", "reason": "Aspirin/salicylates under 16 years: Reye's syndrome risk"}
+      ],
+      "not_recommended": ["Antibiotics unless a bacterial complication (for example pneumonia or otitis) is diagnosed"],
+      "advice": ["Fluids and continued feeding", "Stay away from others until 4 days after the rash started"],
+      "red_flags": ["Difficulty breathing", "Convulsions or drowsiness", "Signs of dehydration", "Eye pain or clouding"],
+      "sources": [{"title": "CDC: clinical overview of measles", "url": "https://www.cdc.gov/measles/hcp/clinical-overview/index.html", "verified": false}]
+    },
+    "mumps": {
+      "label": "Mumps",
+      "candidates": [
+        {"medicine": "paracetamol", "priority": 1, "purpose": "Fever and pain", "when": "When fever or pain is present"},
+        {"medicine": "ibuprofen", "priority": 1, "purpose": "Parotid gland pain and swelling", "when": "If no NSAID contraindication; take with food"}
+      ],
+      "exclusions": [
+        {"class": "salicylate", "max_age_months": 192, "severity": "block", "reason": "Aspirin/salicylates under 16 years: Reye's syndrome risk"}
+      ],
+      "not_recommended": [],
+      "advice": ["Warm or cold compress on the swollen area", "Soft foods; avoid acidic drinks", "Stay away from others for 5 days after swelling starts"],
+      "red_flags": ["Severe headache, neck stiffness or drowsiness", "Painful testicular swelling", "Severe abdominal pain", "Hearing loss"],
+      "sources": [{"title": "CDC: clinical overview of mumps", "url": "https://www.cdc.gov/mumps/hcp/clinical-overview/index.html", "verified": false}]
+    },
+    "viral_conjunctivitis": {
+      "label": "Viral conjunctivitis",
+      "candidates": [
+        {"medicine": "hypromellose_eye_drops", "priority": 1, "purpose": "Lubrication and comfort", "when": "Gritty or irritated eyes"},
+        {"medicine": "cmc_eye_drops", "priority": 1, "purpose": "Lubrication and comfort", "when": "Alternative lubricant"}
+      ],
+      "exclusions": [],
+      "not_recommended": ["Antibiotic eye drops unless bacterial infection is diagnosed", "Steroid eye drops without ophthalmology review (can worsen herpetic infection)", "Olopatadine (for allergic, not viral, conjunctivitis)"],
+      "advice": ["Cool compress over closed eyelids", "Wash hands often; do not share towels", "Do not wear contact lenses until recovered"],
+      "red_flags": ["Eye pain", "Sensitivity to light", "Reduced or blurred vision", "Contact lens wearer with pain or redness", "Newborn with red eyes"],
+      "sources": [{"title": "CDC: clinical overview of conjunctivitis", "url": "https://www.cdc.gov/conjunctivitis/hcp/clinical-overview/index.html", "verified": false}]
+    },
+    "viral_gastroenteritis": {
+      "label": "Viral gastroenteritis",
+      "candidates": [
+        {"medicine": "ors", "priority": 1, "purpose": "Rehydration", "when": "Every patient with diarrhoea or vomiting"},
+        {"medicine": "zinc", "priority": 1, "purpose": "Shorten diarrhoea in children (WHO)", "when": "Children under 5 years"},
+        {"medicine": "ondansetron", "priority": 2, "purpose": "Stop vomiting so ORS can be taken", "when": "Vomiting prevents oral rehydration; from 6 months"},
+        {"medicine": "paracetamol", "priority": 2, "purpose": "Fever", "when": "When fever is present"},
+        {"medicine": "loperamide", "priority": 3, "purpose": "Reduce stool frequency", "when": "Adults and adolescents only; no blood in stool or high fever"}
+      ],
+      "exclusions": [
+        {"class": "salicylate", "max_age_months": 192, "severity": "block", "reason": "Salicylates (including bismuth subsalicylate) under 16 years: Reye's syndrome risk"},
+        {"class": "nsaid", "severity": "warning", "reason": "NSAIDs with dehydration increase kidney injury risk"}
+      ],
+      "not_recommended": ["Antibiotics for watery viral diarrhoea", "Bismuth subsalicylate in children"],
+      "advice": ["Small, frequent sips of ORS", "Continue feeding and breastfeeding", "Wash hands after toilet use and before food"],
+      "red_flags": ["Blood in stool", "Signs of dehydration (no urine for 8 hours, very drowsy, sunken eyes)", "Persistent vomiting", "Severe abdominal pain", "Infant under 6 months"],
+      "sources": [{"title": "WHO: diarrhoeal disease fact sheet", "url": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease", "verified": false}]
+    }
+  }
+}

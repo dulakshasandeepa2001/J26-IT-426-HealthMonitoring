@@ -68,48 +68,17 @@ interface MedicationDose {
   prescribedBy: string;
 }
 
-const DEFAULT_DOCTORS: Doctor[] = [
-  {
-    doctor_id: "DOC-0001",
-    register_id: "SLMC-34901",
-    doctor_nicnumber: "198512345678",
-    doctors_name: "Dr. Nimal Silva",
-    dob: "1985-05-12",
-    degrees: "MBBS, MD (Cardiology)",
-    university: "University of Colombo",
-    working_hospital: "National Hospital of Sri Lanka"
-  },
-  {
-    doctor_id: "DOC-0002",
-    register_id: "SLMC-28419",
-    doctor_nicnumber: "199087654321",
-    doctors_name: "Dr. Priyantha Perera",
-    dob: "1990-09-20",
-    degrees: "MBBS, MD (General Medicine)",
-    university: "University of Peradeniya",
-    working_hospital: "Colombo South Teaching Hospital"
-  },
-  {
-    doctor_id: "DOC-0003",
-    register_id: "SLMC-41002",
-    doctor_nicnumber: "198823456789",
-    doctors_name: "Dr. Anusha Senaratne",
-    dob: "1988-11-04",
-    degrees: "MBBS, DCH (Pediatrics)",
-    university: "University of Sri Jayewardenepura",
-    working_hospital: "Lady Ridgeway Hospital"
-  }
-];
-
 export default function PatientDashboard() {
   const router = useRouter();
-  const [userSession, setUserSession] = useState<{ username: string; role: string; doctorID: string } | null>(null);
-  const [doctors, setDoctors] = useState<Doctor[]>(DEFAULT_DOCTORS);
+  const [userSession, setUserSession] = useState<{ id?: number; username: string; role: string; doctorID: string } | null>(null);
+  // Only registered doctors from the backend are listed, so patients never book a non-existent doctor.
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [doctorsError, setDoctorsError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
   // Availability Checker State
-  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(DEFAULT_DOCTORS[0]);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [availabilityDate, setAvailabilityDate] = useState("");
   const [doctorTasks, setDoctorTasks] = useState<Task[]>([]);
   const [checkingAvailability, setCheckingAvailability] = useState(false);
@@ -217,7 +186,8 @@ export default function PatientDashboard() {
           setSelectedDoctor(data.doctors[0]);
         }
       } catch (err) {
-        console.warn("Backend doctors not reachable, using verified fallback list:", err);
+        console.warn("Backend doctors not reachable:", err);
+        setDoctorsError("Could not load registered doctors. Please check your connection and refresh.");
       } finally {
         setLoading(false);
       }
@@ -313,9 +283,11 @@ export default function PatientDashboard() {
             </div>
             <div className="text-left hidden sm:block">
               <span className="text-xs font-bold text-slate-900 leading-tight">
-                {userSession?.username || "Dulaksha Sandeepa"}
+                {userSession?.username || "Patient"}
               </span>
-              <span className="text-[10px] text-slate-500 block">ID: PAT-2026-088</span>
+              {userSession?.id != null && (
+                <span className="text-[10px] text-slate-500 block">ID: PAT-{String(userSession.id).padStart(4, "0")}</span>
+              )}
             </div>
           </div>
 
@@ -360,7 +332,7 @@ export default function PatientDashboard() {
                 </div>
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900">
-                    {userSession?.username || "Dulaksha Sandeepa"}
+                    {userSession?.username || "Patient"}
                   </h2>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-medium mt-1">
                     <span><strong>Age:</strong> 24 Yrs</span>
@@ -741,6 +713,13 @@ export default function PatientDashboard() {
                 </div>
               );
             })}
+            {filteredDoctors.length === 0 && (
+              <p className="md:col-span-3 p-5 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                {loading
+                  ? "Loading registered doctors..."
+                  : doctorsError || (doctors.length === 0 ? "No registered doctors are available yet." : "No doctors match your search.")}
+              </p>
+            )}
           </div>
 
           {/* Schedule Calendar Viewer for Selected Doctor */}

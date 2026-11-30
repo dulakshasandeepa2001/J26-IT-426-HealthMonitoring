@@ -24,7 +24,7 @@ const focusStyle = "focus-visible:outline-none focus-visible:ring-2 focus-visibl
 function Navigation({ compact = false, onNavigate }: { compact?: boolean; onNavigate?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { doctorName, isDoctorSession } = useDoctor();
+  const { doctorName, isDoctorSession, isSampleClinician } = useDoctor();
   const [tooltip, setTooltip] = useState<{ label: string; left: number; top: number } | null>(null);
 
   function showTooltip(element: HTMLElement, label: string) {
@@ -76,7 +76,7 @@ function Navigation({ compact = false, onNavigate }: { compact?: boolean; onNavi
         {!compact && (
           <div className="px-3 py-2">
             <p className="text-xs font-bold text-slate-800">{doctorName}</p>
-            <p className="mt-1 text-[11px] text-slate-500">{isDoctorSession ? "Doctor session" : "Sample clinician"}</p>
+            <p className="mt-1 text-[11px] text-slate-500">{isDoctorSession ? "Doctor session" : isSampleClinician ? "Sample clinician" : " "}</p>
           </div>
         )}
         {renderLink(settings)}
@@ -102,7 +102,7 @@ function ClinicalShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const { doctorName, hospital, isDoctorSession } = useDoctor();
+  const { doctorName, hospital, isSampleClinician } = useDoctor();
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 1024px)");
@@ -136,7 +136,7 @@ function ClinicalShell({ children }: { children: ReactNode }) {
         </div>
         <div className="hidden items-center gap-3 rounded-2xl border border-slate-200 bg-slate-100/80 px-3 py-1.5 md:flex">
           <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-600 text-xs font-bold text-white">DR</span>
-          <div><p className="text-xs font-bold">{doctorName}</p><p className="text-[10px] text-slate-500">{hospital}{!isDoctorSession && " · Sample clinician"}</p></div>
+          <div><p className="text-xs font-bold">{doctorName}</p><p className="text-[10px] text-slate-500">{hospital}{isSampleClinician && " · Sample clinician"}</p></div>
         </div>
       </header>
 

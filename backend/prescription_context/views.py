@@ -9,9 +9,10 @@ from accounts.permissions import IsApprovedAdmin
 from django.db import transaction
 from django.utils import timezone
 from .access import IsApprovedDoctor, assigned_patients
-from .patient_data import context_snapshot
+from .patient_data import context_snapshot, patient_age
+from .reported_conditions import VERSION as CONDITIONS_VERSION
 from .analysis_contract import DemoScenarioSerializer
-from .analysis_ingestion import demo_payload, ingest_analysis
+from .analysis_ingestion import AnalysisConflict, demo_payload, ingest_analysis
 from .component1_auth import Component1Authentication
 from .models import (
     PrescriptionContextConsultation,
@@ -107,6 +108,67 @@ class ConsultationViewSet(DoctorAccess, mixins.CreateModelMixin, viewsets.ReadOn
         ).order_by('-started_at').first()
         serializer.save(doctor=self.request.user, is_demo=previous.is_demo)
 
+    @action(detail=False, methods=['post'], url_path='from-appointment')
+    def from_appointment(self, request):
+        """Open (or reuse) the visit for one of this doctor's live-queue appointments.
+
+        The patient comes from the appointment record, never from the browser,
+        and only the doctor the appointment was booked with may open it.
+        """
+        from accounts.models import Appointment
+        from .voice_handoff import build_envelope
+
+        appointment_id = serializers.IntegerField(min_value=1).run_validation(request.data.get('appointment_id'))
+        doctor_code = (request.user.doctorID or '').strip()
+        appointment = Appointment.objects.select_related('patient').filter(pk=appointment_id).first()
+        if appointment is None or not doctor_code or appointment.doctor_id != doctor_code:
+            return Response({'detail': 'This appointment is not in your consultation queue.'}, status=404)
+        if appointment.status == 'cancelled':
+            return Response({'detail': 'This appointment was cancelled.'}, status=409)
+        patient = appointment.patient
+        if patient.role != 'patient' or not patient.is_active or not patient.is_approved:
+            return Response({'detail': 'The booked patient is not an active, approved registered patient.'}, status=409)
+
+        reason = f'Live queue appointment #{appointment.pk} ({appointment.token_label})'
+        with transaction.atomic():
+            consultation = PrescriptionContextConsultation.objects.select_for_update().filter(
+                doctor=request.user, patient=patient, reason=reason,
+            ).first()
+            created = consultation is None
+            if created:
+                consultation = PrescriptionContextConsultation.objects.create(
+                    doctor=request.user, patient=patient, reason=reason, is_demo=False,
+                )
+
+        analysis_status = 'not_provided'
+        analysis = request.data.get('analysis')
+        if analysis is not None:
+            if PrescriptionContextConsultationanalysis.objects.filter(consultation=consultation).exists():
+                analysis_status = 'already_saved'
+            else:
+                envelope = build_envelope(
+                    analysis, consultation,
+                    selected_condition=request.data.get('selected_condition'),
+                    language=str(request.data.get('language') or 'en'),
+                )
+                if envelope is None:
+                    analysis_status = 'unusable'
+                else:
+                    try:
+                        ingest_analysis(envelope, request.user, mode='doctor_live')
+                        analysis_status = 'saved'
+                    except AnalysisConflict:
+                        analysis_status = 'already_saved'
+                    except serializers.ValidationError:
+                        # The visit still opens; the doctor reviews without a prefilled analysis.
+                        analysis_status = 'unusable'
+
+        return Response({
+            'consultation': ConsultationSerializer(consultation).data,
+            'created': created,
+            'analysis_status': analysis_status,
+        }, status=201 if created else 200)
+
     @action(detail=True, methods=['post'], url_path='patient-context')
     def review_patient_context(self, request, pk=None):
         consultation = self.get_object()
@@ -119,6 +181,11 @@ class ConsultationViewSet(DoctorAccess, mixins.CreateModelMixin, viewsets.ReadOn
             patient = User.objects.select_for_update().get(pk=consultation.patient_id)
             if patient.role != 'patient' or not patient.is_active or not patient.is_approved:
                 raise serializers.ValidationError({'patient': 'An active, approved registered patient is required.'})
+            # Children's doses are weight-based, so a weight measured at this visit is required.
+            age_years, _ = patient_age(patient.birthday)
+            weight_kg = data.get('weight_kg')
+            if age_years is not None and age_years < 18 and weight_kg is None:
+                raise serializers.ValidationError({'weight_kg': 'Enter the weight (kg) measured at this visit. It is required for patients under 18.'})
             context = PrescriptionContextPatientcontext.objects.select_for_update().filter(patient=patient).first()
             actual_updated_at = context.updated_at if context else None
             if data['expected_updated_at'] != actual_updated_at:
@@ -131,6 +198,7 @@ class ConsultationViewSet(DoctorAccess, mixins.CreateModelMixin, viewsets.ReadOn
             if before is not None:
                 before['history_identity'] = old_identity
                 before['medicine_plan'] = old_plan
+                before['clinical_conditions'] = context.provenance.get('clinical_conditions')
             if context is None:
                 context = PrescriptionContextPatientcontext(patient=patient)
             if patient.birthday is not None:
@@ -146,6 +214,22 @@ class ConsultationViewSet(DoctorAccess, mixins.CreateModelMixin, viewsets.ReadOn
                 'last_reviewed_by': request.user.pk,
                 'last_reviewed_at': timezone.now().isoformat(),
             }
+            if weight_kg is not None:
+                # Only a newly entered weight replaces the saved one; record when and for which visit.
+                context.weight, context.weight_unit = weight_kg, 'kg'
+                context.provenance.update({
+                    'weight_recorded_at': context.provenance['last_reviewed_at'],
+                    'weight_recorded_consultation': str(consultation.pk),
+                    'weight_recorded_by': request.user.pk,
+                })
+            conditions = data.get('conditions')
+            if conditions is not None:
+                # Confirmed with the patient at this visit (voice findings are only proposals).
+                context.provenance['clinical_conditions'] = {
+                    'version': CONDITIONS_VERSION, 'values': conditions,
+                    'consultation_id': str(consultation.pk), 'reviewed_by': request.user.pk,
+                    'reviewed_at': context.provenance['last_reviewed_at'],
+                }
             from .history_identity import VERSION, validate_details
             details = data.get('history_details')
             if details is None and old_identity and before and all(before[field] == data[field] for field in ('allergies', 'current_medicines', 'allergy_status', 'medicine_status')):
@@ -179,6 +263,7 @@ class ConsultationViewSet(DoctorAccess, mixins.CreateModelMixin, viewsets.ReadOn
             after = context_snapshot(context)
             after['history_identity'] = context.provenance.get('history_identity')
             after['medicine_plan'] = context.provenance.get('medicine_plan')
+            after['clinical_conditions'] = context.provenance.get('clinical_conditions')
             PrescriptionContextContextrevision.objects.create(
                 consultation=consultation, doctor=request.user, context=context,
                 snapshot={'before': before, 'after': after, 'reviewed': True},

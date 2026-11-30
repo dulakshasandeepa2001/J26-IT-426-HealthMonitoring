@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ApiError, getSession } from "@/lib/api";
-import { conditionLabel, readComponent1Payload, suggestedDiagnosis, type DemoScenario } from "./analysisData";
+import { conditionLabel, diagnosisText, readComponent1Payload, suggestedDiagnosis, type DemoScenario } from "./analysisData";
 import {
   fetchPatients, fetchConsultations, fetchDiagnoses, fetchAnalyses, fetchPatientContexts,
   createConsultation, createDiagnosis, savePatientContext, loadDemoAnalysis,
@@ -66,28 +66,44 @@ const initialState: PrescriptionState = {
   activePatientContext: null,
 };
 
+export interface SelectedDiagnosis { code: string | null; label: string | null }
+
+// An unconfirmed diagnosis the doctor typed survives a page refresh (per visit, this tab only).
+const draftKey = (visitId: string) => `meditrack_dx_draft_${visitId}`;
+function readDraft(visitId: string | undefined) {
+  if (!visitId || typeof window === "undefined") return null;
+  return sessionStorage.getItem(draftKey(visitId));
+}
+
 function selectEncounter(
-  state: PrescriptionState, patient: RegisteredPatient | null, encounter: Consultation | null
+  state: PrescriptionState, patient: RegisteredPatient | null, encounter: Consultation | null,
+  selected?: SelectedDiagnosis,
 ): PrescriptionState {
   const diagnosis = state.diagnoses.find((item) => item.consultation === encounter?.id);
   const analysis = state.analyses.find((item) => item.consultation === encounter?.id) ?? null;
+  // Prefill order: confirmed diagnosis > the doctor's unsaved draft > the diagnosis selected on the
+  // dashboard > the voice analysis suggestion.
+  const fromSelection = selected ? diagnosisText(selected.code, selected.label) : "";
   return {
     ...state, ...emptyReview,
     activePatient: patient,
     activeConsultation: encounter,
     activeAnalysis: analysis,
     activePatientContext: state.patientContexts.find((item) => item.patient === patient?.id) ?? null,
-    diagnosisContext: diagnosis?.condition_label ?? (analysis ? suggestedDiagnosis(analysis.payload) : ""),
+    diagnosisContext: diagnosis?.condition_label ?? readDraft(encounter?.id) ?? (fromSelection
+      || (analysis ? suggestedDiagnosis(analysis.payload) : "")),
     diagnosisConfirmed: !!diagnosis,
   };
 }
 
-export function usePrescription(requestedConsultation?: string) {
+export function usePrescription(requestedConsultation?: string, selectedDiagnosis?: SelectedDiagnosis) {
   const [state, setState] = useState<PrescriptionState>(initialState);
   const selectionKey = useRef<string | null>(null);
   const saving = useRef(false);
   const loadSequence = useRef(0);
   const requestedVisit = useRef(requestedConsultation);
+  const requestedDiagnosis = useRef(selectedDiagnosis && requestedConsultation
+    ? { visit: requestedConsultation, selection: selectedDiagnosis } : undefined);
 
   const rememberEncounter = useCallback((encounter: Consultation | null) => {
     if (!selectionKey.current) return;
@@ -124,9 +140,11 @@ export function usePrescription(requestedConsultation?: string) {
       setState(selectEncounter({
         ...initialState, loading: false, patients, consultations, diagnoses, analyses, patientContexts,
         error: hasHandoff && (!encounter || !patient)
-          ? "The requested consultation is unavailable for your account. Select an assigned patient and visit."
+          ? "The requested consultation is unavailable for your account. Open the patient again from your live queue on the Doctor Dashboard."
           : null,
-      }, patient, patient ? encounter : null));
+      }, patient, patient ? encounter : null,
+      // The dashboard selection belongs only to the visit it was sent with.
+      encounter && encounter.id === requestedDiagnosis.current?.visit ? requestedDiagnosis.current.selection : undefined));
       if (patient && encounter) sessionStorage.setItem(selectionKey.current, encounter.id);
     } catch (err) {
       if (sequence !== loadSequence.current) return;
@@ -272,6 +290,7 @@ export function usePrescription(requestedConsultation?: string) {
         condition_label: state.diagnosisContext.trim(),
         analysis_reference: state.activeAnalysis?.analysis_reference ?? null,
       });
+      sessionStorage.removeItem(draftKey(state.activeConsultation.id));
       setState((s) => ({
         ...s, loading: false, diagnoses: [saved, ...s.diagnoses],
         diagnosisConfirmed: true, step: 1,
@@ -321,10 +340,17 @@ export function usePrescription(requestedConsultation?: string) {
     }, []
   );
 
+  // Typing in the diagnosis field: keep the draft so a refresh does not lose it.
+  const activeVisitId = state.activeConsultation?.id;
+  const setDiagnosisContext = useCallback((text: string) => {
+    if (activeVisitId) sessionStorage.setItem(draftKey(activeVisitId), text);
+    setState((s) => ({ ...s, diagnosisContext: text }));
+  }, [activeVisitId]);
+
   return {
     ...state, loadAll, selectPatient, selectConsultation, startConsultation,
     loadDemo, refreshAnalysis,
-    confirmDiagnosis, reviewPatientContext, setField,
+    confirmDiagnosis, reviewPatientContext, setField, setDiagnosisContext,
   };
 }
 

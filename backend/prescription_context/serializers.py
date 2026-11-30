@@ -1,7 +1,10 @@
+from decimal import Decimal
+
 from rest_framework import serializers
 from accounts.models import User
 from .access import assigned_patients
 from .patient_data import patient_age
+from .reported_conditions import CONDITIONS, CONDITION_VALUES, reported_conditions
 from .models import (
     PrescriptionContextConsultation,
     PrescriptionContextConsultationanalysis,
@@ -79,9 +82,15 @@ class AdminAssignmentSerializer(serializers.ModelSerializer):
         read_only_fields = ('id', 'assigned_by', 'started_at', 'created_at')
 
 class ConsultationAnalysisSerializer(serializers.ModelSerializer):
+    # Proposals for Step 2 (asthma/COPD, pregnancy, kidney, liver) heard in the transcript.
+    reported_conditions = serializers.SerializerMethodField()
+
     class Meta:
         model = PrescriptionContextConsultationanalysis
         fields = '__all__'
+
+    def get_reported_conditions(self, obj):
+        return reported_conditions(obj.payload)
 
 class PatientContextSerializer(serializers.ModelSerializer):
     date_of_birth = serializers.SerializerMethodField()
@@ -157,8 +166,21 @@ class PatientContextReviewSerializer(serializers.Serializer):
     )
     reviewed = serializers.BooleanField()
     expected_updated_at = serializers.DateTimeField(allow_null=True)
+    # Measured at this visit. Required for patients under 18 (checked in the view,
+    # which knows the registered age); optional for adults.
+    weight_kg = serializers.DecimalField(
+        max_digits=5, decimal_places=2, min_value=Decimal('0.5'), max_value=Decimal('300'), required=False, allow_null=True,
+    )
     history_details = HistoryDetailsSerializer(required=False)
     medicine_plans = CurrentMedicinePlanSerializer(many=True, max_length=50, required=False)
+    # Doctor-confirmed safety conditions for this visit; omitted keeps the saved values.
+    conditions = serializers.DictField(child=serializers.ChoiceField(choices=CONDITION_VALUES), required=False)
+
+    def validate_conditions(self, value):
+        unknown = set(value) - set(CONDITIONS)
+        if unknown:
+            raise serializers.ValidationError('Unsupported conditions: ' + ', '.join(sorted(unknown)))
+        return {code: value.get(code, 'unknown') for code in CONDITIONS}
 
     def to_internal_value(self, data):
         if isinstance(data, dict):

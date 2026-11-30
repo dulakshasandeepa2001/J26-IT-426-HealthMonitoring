@@ -61,6 +61,10 @@ def build_database_config(config, base_dir):
                 'Copy the full username from that project\'s Connect > Session pooler dialog.'
             )
 
+    options = {'sslmode': 'require', 'connect_timeout': 10}
+    pool = connection_pool_options(config)
+    if pool:
+        options['pool'] = pool
     return {
         'ENGINE': 'django.db.backends.postgresql',
         'HOST': host,
@@ -68,12 +72,41 @@ def build_database_config(config, base_dir):
         'NAME': values['SUPABASE_DB_NAME'].strip(),
         'USER': user,
         'PASSWORD': values['SUPABASE_DB_PASSWORD'],
+<<<<<<< Updated upstream
         # Reuse a healthy connection in WSGI workers instead of repeating the
         # remote TLS/session-pooler handshake for every request. No query or
         # authorization result is cached.
         'CONN_MAX_AGE': 60,
         'CONN_HEALTH_CHECKS': True,
         'OPTIONS': {'sslmode': 'require', 'connect_timeout': 10},
+=======
+        # Opening a new TLS connection to the remote pooler costs ~2 s per request.
+        # A small shared pool reuses connections while staying well under the
+        # session pooler's 15-client limit (EMAXCONNSESSION). Django requires
+        # CONN_MAX_AGE=0 when a pool is used; without a pool it stays 0 as before.
+        'CONN_MAX_AGE': 0 if pool else config('DB_CONN_MAX_AGE', default=0, cast=int),
+        'CONN_HEALTH_CHECKS': False,
+        'OPTIONS': options,
+    }
+
+
+def connection_pool_options(config):
+    """Shared psycopg 3 pool settings, or None when pooling is off or unavailable."""
+    if not config('DB_POOL', default=True, cast=bool):
+        return None
+    try:
+        import psycopg  # noqa: F401  Django's pool needs psycopg 3, not psycopg2.
+        import psycopg_pool  # noqa: F401
+    except ImportError:
+        return None
+    max_size = max(1, min(config('DB_POOL_MAX_SIZE', default=4, cast=int), 10))
+    return {
+        'min_size': 1,
+        'max_size': max_size,
+        'timeout': 15,          # seconds to wait for a free pooled connection
+        'max_idle': 120,        # close connections idle for 2 minutes
+        'max_lifetime': 1800,   # recycle connections every 30 minutes
+>>>>>>> Stashed changes
     }
 
 

@@ -50,6 +50,10 @@ export interface PatientContextReview {
   current_medicines: string[];
   reviewed: boolean;
   expected_updated_at: string | null;
+  /** Measured at this visit. Required by the server for patients under 18; omitted keeps the saved value. */
+  weight_kg?: number | null;
+  /** Confirmed with the patient at this visit; omitted keeps the saved values. */
+  conditions?: Record<ClinicalConditionCode, ClinicalConditionValue>;
   history_details?: HistoryDetails;
   medicine_plans?: CurrentMedicinePlan[];
 }
@@ -109,6 +113,21 @@ export interface ConsultationAnalysis {
   analysis_reference: string;
   payload: Record<string, unknown>;
   imported_at: string;
+  /** Safety conditions heard in the voice transcript: proposals for Step 2, never confirmed values. */
+  reported_conditions?: Partial<Record<ClinicalConditionCode, { value: "yes" | "no"; evidence: string }>>;
+}
+
+export const CLINICAL_CONDITIONS = [
+  { code: "asthma_copd", label: "Asthma / COPD", why: "Some medicines (e.g. ibuprofen, zanamivir) can trigger bronchospasm." },
+  { code: "pregnancy", label: "Pregnancy / breastfeeding", why: "Several medicines are avoided or need a different choice." },
+  { code: "kidney_disease", label: "Kidney disease", why: "Some medicines need dose changes or must be avoided (e.g. NSAIDs, antivirals)." },
+  { code: "liver_disease", label: "Liver disease", why: "Paracetamol and others need a lower maximum dose or must be avoided." },
+] as const;
+export type ClinicalConditionCode = typeof CLINICAL_CONDITIONS[number]["code"];
+export type ClinicalConditionValue = "yes" | "no" | "unknown";
+export interface ClinicalConditionsRecord {
+  version: string; values: Record<ClinicalConditionCode, ClinicalConditionValue>;
+  consultation_id: string; reviewed_by: number; reviewed_at: string;
 }
 
 export interface ContextRevision {
@@ -146,6 +165,25 @@ export async function createConsultation(
   data: { patient: number; reason: string }
 ): Promise<Consultation> {
   return apiRequest("/api/prescription/consultations/", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export interface AppointmentHandoff {
+  consultation: Consultation;
+  created: boolean;
+  analysis_status: "saved" | "already_saved" | "unusable" | "not_provided";
+}
+
+/** Open (or reuse) the visit for a live-queue appointment and save its voice analysis. */
+export async function openConsultationFromAppointment(data: {
+  appointment_id: number;
+  analysis?: unknown;
+  selected_condition?: unknown;
+  language?: string;
+}): Promise<AppointmentHandoff> {
+  return apiRequest("/api/prescription/consultations/from-appointment/", {
     method: "POST",
     body: JSON.stringify(data),
   });

@@ -13,7 +13,9 @@ function subscribeSession(callback: () => void) {
 }
 
 function useDoctorState() {
-  const stored = useSyncExternalStore(subscribeSession, readSession, () => null);
+  // `undefined` means the browser session has not been read yet (server render / hydration).
+  const stored = useSyncExternalStore<string | null | undefined>(subscribeSession, readSession, () => undefined);
+  const sessionPending = stored === undefined;
   let username = "";
   let doctorId = "DOC-0001";
   let isDoctorSession = false;
@@ -28,7 +30,11 @@ function useDoctorState() {
     // The existing overview remains available with its sample clinician.
   }
   const rawName = username.replace(/^dr[._\s]*/i, "");
-  const doctorName = rawName ? `Dr. ${rawName.charAt(0).toUpperCase()}${rawName.slice(1)}` : "Dr. W.G. Dulaksha";
+  const doctorName = rawName
+    ? `Dr. ${rawName.charAt(0).toUpperCase()}${rawName.slice(1)}`
+    : sessionPending ? "Doctor" : "Dr. W.G. Dulaksha";
+  // Only show the sample clinician once we know there is no doctor session.
+  const isSampleClinician = !sessionPending && !isDoctorSession;
   const [currentPatientIndex, setCurrentPatientIndex] = useState(0);
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState(
@@ -46,7 +52,7 @@ function useDoctorState() {
   }
 
   return {
-    doctorName, doctorId, isDoctorSession,
+    doctorName, doctorId, isDoctorSession, isSampleClinician,
     hospital: "MediTrack General Hospital",
     queue: SAMPLE_QUEUE,
     currentPatientIndex, setCurrentPatientIndex,

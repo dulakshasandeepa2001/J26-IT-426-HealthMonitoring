@@ -62,6 +62,12 @@ def ingest_analysis(payload, actor, *, mode):
                 raise PermissionDenied('Only the assigned doctor may load a demo result.')
             if not normalized['is_demo']:
                 raise ValidationError({'is_demo': 'The doctor demo endpoint accepts demo results only.'})
+        elif mode == 'doctor_live':
+            # Live-queue handoff: the treating doctor saves their own dashboard analysis.
+            if not (actor.is_active and actor.is_approved and actor.role == 'doctor' and consultation.doctor_id == actor.pk):
+                raise PermissionDenied('Only the treating doctor may save this live analysis.')
+            if normalized['is_demo']:
+                raise ValidationError({'is_demo': 'A live queue analysis cannot be a demo result.'})
         elif mode == 'component_1':
             if not (actor.pk == settings.COMPONENT1_SERVICE_USER_ID and actor.is_active and actor.is_approved and actor.role == 'admin'):
                 raise PermissionDenied('An authorized Component 1 service identity is required.')
