@@ -72,14 +72,6 @@ def build_database_config(config, base_dir):
         'NAME': values['SUPABASE_DB_NAME'].strip(),
         'USER': user,
         'PASSWORD': values['SUPABASE_DB_PASSWORD'],
-<<<<<<< Updated upstream
-        # Reuse a healthy connection in WSGI workers instead of repeating the
-        # remote TLS/session-pooler handshake for every request. No query or
-        # authorization result is cached.
-        'CONN_MAX_AGE': 60,
-        'CONN_HEALTH_CHECKS': True,
-        'OPTIONS': {'sslmode': 'require', 'connect_timeout': 10},
-=======
         # Opening a new TLS connection to the remote pooler costs ~2 s per request.
         # A small shared pool reuses connections while staying well under the
         # session pooler's 15-client limit (EMAXCONNSESSION). Django requires
@@ -106,7 +98,6 @@ def connection_pool_options(config):
         'timeout': 15,          # seconds to wait for a free pooled connection
         'max_idle': 120,        # close connections idle for 2 minutes
         'max_lifetime': 1800,   # recycle connections every 30 minutes
->>>>>>> Stashed changes
     }
 
 

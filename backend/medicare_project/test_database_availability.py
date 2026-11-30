@@ -25,7 +25,8 @@ class DatabaseAvailabilityTests(SimpleTestCase):
 
     def test_session_database_failure_returns_503_before_screening_can_start(self):
         self.client.cookies[settings.SESSION_COOKIE_NAME] = 'unavailable-session-key'
-        with patch('django.contrib.sessions.backends.db.SessionStore.load', side_effect=OperationalError('private connection details')):
+        # _get_session_from_db is the database read used by both the db and cached_db session engines.
+        with patch('django.contrib.sessions.backends.db.SessionStore._get_session_from_db', side_effect=OperationalError('private connection details')):
             for path in ('/session/', '/api/prescription/patients/'):
                 with self.subTest(path=path), self.assertLogs('medicare_project.database_availability', level='WARNING'):
                     response = self.client.get(path)

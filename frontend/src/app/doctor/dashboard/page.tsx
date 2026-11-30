@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { apiRequest } from "@/lib/api";
-import { useDoctor } from "@/features/doctor-dashboard/DoctorContext";
-import PrescriptionHistory from "@/features/doctor-dashboard/PrescriptionHistory";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { 
+  Stethoscope, 
+  LogOut, 
+  Settings, 
   User, 
   Mic, 
   MicOff, 
@@ -13,21 +15,33 @@ import {
   CheckCircle2, 
   Clock, 
   AlertCircle, 
+  FileText, 
+  Send, 
+  Pill, 
   Activity, 
   Users, 
   Sparkles,
   ChevronRight,
+  Printer,
   HeartPulse,
   ClipboardList,
+  History,
   Calendar,
+  Search,
+  ExternalLink,
+  ShieldAlert,
+  ArrowRight,
   RefreshCw,
-  X
+  X,
+  Power,
+  Radio,
+  Upload,
+  Heart,
+  Thermometer,
+  Wind
 } from "lucide-react";
-<<<<<<< Updated upstream
-=======
 import { apiRequest, apiBaseUrl } from "@/lib/api";
 import { openConsultationFromAppointment } from "@/features/prescription-intelligence/prescriptionApi";
->>>>>>> Stashed changes
 
 interface Task {
   task_id: number;
@@ -42,14 +56,6 @@ interface Task {
   is_completed?: boolean;
 }
 
-<<<<<<< Updated upstream
-export default function DoctorDashboard() {
-  const {
-    doctorId, queue, currentPatientIndex, setCurrentPatientIndex, currentPatient,
-    isListening, setIsListening, transcript, setTranscript,
-    setHistorySearch, setSelectedReceipt,
-  } = useDoctor();
-=======
 interface PastMedication {
   name: string;
   dosage: string;
@@ -362,17 +368,13 @@ export default function DoctorDashboard() {
     respiratory_rate: "",
     stethoscope_auscultation: "Normal Vesicular (Clear)",
   });
->>>>>>> Stashed changes
 
   // Sidebar tab switcher: Queue vs Tasks
   const [sidebarTab, setSidebarTab] = useState<"queue" | "tasks">("queue");
 
   // Doctor Tasks state (get_tasks)
-<<<<<<< Updated upstream
-=======
   // Empty until the logged-in session is read, so no request is sent for another doctor.
   const [doctorId, setDoctorId] = useState("");
->>>>>>> Stashed changes
   const [tasks, setTasks] = useState<Task[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [tasksError, setTasksError] = useState("");
@@ -393,8 +395,83 @@ export default function DoctorDashboard() {
   const [newTaskDescription, setNewTaskDescription] = useState("");
   const [creatingTask, setCreatingTask] = useState(false);
 
-  // Core getTasks function to retrieve scheduled tasks from backend /get-tasks/
-  const getTasks = useCallback(async (customDate?: string, customDocId?: string) => {
+  // Live Availability State (Instant 1-Click Availability without needing tasks/schedules)
+  const [isAvailable, setIsAvailable] = useState(false);
+  const [availableUntilTime, setAvailableUntilTime] = useState("13:00");
+  const [availableUntilDisplay, setAvailableUntilDisplay] = useState<string | null>(null);
+  const [showAvailabilityModal, setShowAvailabilityModal] = useState(false);
+  const [isInitialLoginPrompt, setIsInitialLoginPrompt] = useState(false);
+  const [savingAvailability, setSavingAvailability] = useState(false);
+
+  // Helper to add hours/minutes for quick availability presets
+  const getOffsetTime = (hours: number, minutes: number = 0) => {
+    const d = new Date();
+    d.setHours(d.getHours() + hours);
+    d.setMinutes(d.getMinutes() + minutes);
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  };
+
+  // Fetch live availability from backend
+  const getDoctorAvailability = async (customDocId?: string) => {
+    const targetDocId = customDocId || doctorId || "DOC-0001";
+    try {
+      const data = await apiRequest(`/api/doctor/get-availability/?doctor_id=${targetDocId}`, {
+        method: "GET",
+      });
+      if (data) {
+        const avail = Boolean(data.is_available);
+        setIsAvailable(avail);
+        if (data.available_until) {
+          setAvailableUntilDisplay(data.available_until);
+        }
+        // If not available and not yet asked during this session, prompt the doctor
+        const promptKey = `meditrack_prompted_${targetDocId}_${new Date().toISOString().split("T")[0]}`;
+        const alreadyPrompted = sessionStorage.getItem(promptKey);
+        if (!avail && !alreadyPrompted) {
+          setShowAvailabilityModal(true);
+          setIsInitialLoginPrompt(true);
+          sessionStorage.setItem(promptKey, "true");
+        }
+      }
+    } catch (e) {
+      console.error("Failed to load doctor availability:", e);
+    }
+  };
+
+  // Update live availability in backend (Supabase)
+  const handleUpdateAvailability = async (newAvail: boolean, customTime?: string) => {
+    setSavingAvailability(true);
+    const chosenTime = customTime || availableUntilTime || "13:00";
+    try {
+      const data = await apiRequest("/api/doctor/set-availability/", {
+        method: "POST",
+        body: JSON.stringify({
+          doctor_id: doctorId || "DOC-0001",
+          doctor_name: doctorName || "Doctor",
+          is_available: newAvail,
+          available_until: newAvail ? chosenTime : null,
+        }),
+      });
+
+      if (data) {
+        setIsAvailable(Boolean(data.is_available));
+        setAvailableUntilDisplay(data.available_until || null);
+        if (newAvail && chosenTime) {
+          setAvailableUntilTime(chosenTime);
+        }
+        setShowAvailabilityModal(false);
+        setIsInitialLoginPrompt(false);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to update availability";
+      alert("Error: " + msg);
+    } finally {
+      setSavingAvailability(false);
+    }
+  };
+  const getTasks = async (customDate?: string, customDocId?: string) => {
     const targetDate = customDate || selectedTaskDate;
     const targetDocId = customDocId || doctorId || "DOC-0001";
 
@@ -425,7 +502,7 @@ export default function DoctorDashboard() {
     } finally {
       setTasksLoading(false);
     }
-  }, [selectedTaskDate, doctorId]);
+  };
 
   // Create Task Function
   const handleCreateTask = async (e: React.FormEvent) => {
@@ -470,13 +547,6 @@ export default function DoctorDashboard() {
     }
   };
 
-<<<<<<< Updated upstream
-  // Keep the existing schedule API synchronized with the doctor and chosen date.
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Fetching the schedule is synchronization with the existing backend.
-    void getTasks();
-  }, [getTasks]);
-=======
   // Fetch real doctor queue from backend
   const fetchDoctorQueue = async (customDocId?: string, customDate?: string) => {
     const targetDocId = customDocId || doctorId || "DOC-0001";
@@ -631,14 +701,29 @@ export default function DoctorDashboard() {
     localStorage.removeItem("meditrack_user");
     router.push("/login");
   };
->>>>>>> Stashed changes
 
   // Next Patient Action
-  const handleNextPatient = () => {
-    if (currentPatientIndex < queue.length - 1) {
+  const handleNextPatient = async () => {
+    const nextWaiting =
+      queue.find((p, idx) => idx > currentPatientIndex && p.status === "booked") ||
+      queue.find((p) => p.status === "booked");
+
+    if (nextWaiting) {
+      const nextIdx = queue.findIndex((p) => p.id === nextWaiting.id);
+      setCurrentPatientIndex(nextIdx);
+      if (nextWaiting.appointmentId) {
+        await handleCallPatient(nextWaiting);
+      }
+      setIsListening(false);
+      setTranscript("Listening for patient consultation notes...");
+      setAiAnalysis(null);
+      setHistorySearch("");
+      setSelectedReceipt(null);
+    } else if (currentPatientIndex < queue.length - 1) {
       setCurrentPatientIndex((prev) => prev + 1);
       setIsListening(false);
       setTranscript("Listening for patient consultation notes...");
+      setAiAnalysis(null);
       setHistorySearch("");
       setSelectedReceipt(null);
     } else {
@@ -646,28 +731,322 @@ export default function DoctorDashboard() {
     }
   };
 
-  // Toggle Voice Recording
-  const toggleListening = () => {
+  // 1. Audio Recording with MediaRecorder + Real-Time Browser Speech Recognition (Chrome si-LK)
+  const toggleListening = async () => {
     if (!isListening) {
-      setIsListening(true);
-      setTranscript(
-        "Voice input active: Doctor discussing symptom severity, duration of chills, and evaluating breathing rate..."
-      );
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          alert("Audio recording is not supported in this browser. Please upload an audio file or type notes.");
+          return;
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+          ? "audio/webm;codecs=opus"
+          : MediaRecorder.isTypeSupported("audio/webm")
+          ? "audio/webm"
+          : "";
+
+        const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        capturedLiveTextRef.current = "";
+
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            audioChunksRef.current.push(e.data);
+          }
+        };
+
+        // Initialize Web Speech API for real-time speech dictation in Chrome
+        const SpeechRec =
+          typeof window !== "undefined"
+            ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+            : null;
+
+        if (SpeechRec) {
+          try {
+            const recognizer = new SpeechRec();
+            recognizer.continuous = true;
+            recognizer.interimResults = true;
+            recognizer.lang =
+              consultationLanguage === "si" ? "si-LK" : consultationLanguage === "en" ? "en-US" : "si-LK";
+
+            recognizer.onresult = (event: any) => {
+              let finalTranscript = "";
+              let interimTranscript = "";
+              for (let i = 0; i < event.results.length; i++) {
+                const item = event.results[i];
+                if (item.isFinal) {
+                  finalTranscript += item[0].transcript + " ";
+                } else {
+                  interimTranscript += item[0].transcript;
+                }
+              }
+              const currentSpeech = (finalTranscript + interimTranscript).trim();
+              if (currentSpeech) {
+                capturedLiveTextRef.current = currentSpeech;
+                setTranscript(currentSpeech);
+              }
+            };
+
+            recognizer.onerror = (e: any) => {
+              console.warn("Real-time browser speech recognition error, will use Whisper backend:", e);
+            };
+
+            recognizer.start();
+            speechRecognitionRef.current = recognizer;
+          } catch (recErr) {
+            console.warn("Could not start Web Speech Recognition:", recErr);
+          }
+        }
+
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((track) => track.stop());
+          clearInterval(recordingTimerRef.current);
+          setRecordingSeconds(0);
+
+          if (speechRecognitionRef.current) {
+            try {
+              speechRecognitionRef.current.stop();
+            } catch (_) {}
+            speechRecognitionRef.current = null;
+          }
+
+          const liveText = capturedLiveTextRef.current.trim();
+          // If browser speech recognition captured high-accuracy live text, analyze immediately:
+          if (liveText && liveText.length > 5) {
+            await handleAnalyzeVoiceConsultationWithText(liveText);
+          } else {
+            // Otherwise, send recorded audio directly to backend Whisper ASR:
+            const audioBlob = new Blob(audioChunksRef.current, {
+              type: recorder.mimeType || "audio/webm",
+            });
+            if (audioBlob.size > 0) {
+              await handleSendAudioToWhisper(audioBlob);
+            }
+          }
+        };
+
+        recorder.start(250);
+        setMediaRecorder(recorder);
+        setIsListening(true);
+        setRecordingSeconds(0);
+        recordingTimerRef.current = setInterval(() => {
+          setRecordingSeconds((prev) => prev + 1);
+        }, 1000);
+      } catch (err: unknown) {
+        console.error("Microphone access error:", err);
+        alert("Microphone access was denied or is unavailable. Please allow mic permissions or upload an audio file.");
+      }
     } else {
+      if (speechRecognitionRef.current) {
+        try {
+          speechRecognitionRef.current.stop();
+        } catch (_) {}
+        speechRecognitionRef.current = null;
+      }
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        try {
+          mediaRecorder.requestData();
+        } catch (_) {}
+        mediaRecorder.stop();
+      }
       setIsListening(false);
+      clearInterval(recordingTimerRef.current);
     }
   };
 
+  // 2. Direct Audio Pipeline to Backend Whisper ASR + Clinical AI Diagnostic Model
+  const handleSendAudioToWhisper = async (audioBlobOrFile: Blob | File) => {
+    setIsWhisperTranscribing(true);
+    setAnalyzingAi(true);
+    try {
+      const formData = new FormData();
+      formData.append("audio", audioBlobOrFile, "consultation_recording.webm");
+      formData.append("patient_id", String(currentPatient?.id || 12));
+      formData.append("doctor_id", String(doctorId || 2));
+      formData.append("location", currentPatient?.location || "Colombo District");
+      formData.append("language", consultationLanguage);
+      formData.append("vitals", JSON.stringify(doctorVitals));
+
+      const res = await fetch(`${apiBaseUrl()}/api/consultation/analyze-voice/`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      if (data && (data.status === "success" || data.status === "warning" || data.payload)) {
+        if (data.payload?.transcript_summary) {
+          setTranscript(data.payload.transcript_summary);
+        }
+        if (data.payload) {
+          setAiAnalysis(data.payload);
+          const detectedV = data.payload.clinical_vitals || data.payload.extracted_clinical_notes?.vital_signs_mentioned;
+          if (detectedV) {
+            setDoctorVitals(prev => ({
+              heart_rate: prev.heart_rate || detectedV.heart_rate || "",
+              blood_pressure: prev.blood_pressure || detectedV.blood_pressure || "",
+              temperature: prev.temperature || detectedV.temperature || "",
+              spo2: prev.spo2 || detectedV.spo2 || "",
+              respiratory_rate: prev.respiratory_rate || detectedV.respiratory_rate || "",
+              stethoscope_auscultation: prev.stethoscope_auscultation && prev.stethoscope_auscultation !== "Normal Vesicular (Clear)"
+                ? prev.stethoscope_auscultation
+                : (detectedV.stethoscope_auscultation || "Normal Vesicular (Clear)"),
+            }));
+          }
+        }
+      } else {
+        alert(data.message || data.error || "Failed to process audio with Whisper.");
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Audio upload failed";
+      alert("Error: " + msg);
+    } finally {
+      setIsWhisperTranscribing(false);
+      setAnalyzingAi(false);
+    }
+  };
+
+  // 3. Audio File Upload Handler (.wav, .mp3, .m4a, .webm)
+  const handleAudioFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await handleSendAudioToWhisper(file);
+    if (e.target) e.target.value = "";
+  };
+
+  // Analyze Voice Consultation with Backend AI Model
+  const handleAnalyzeVoiceConsultationWithText = async (textToAnalyze: string) => {
+    if (!textToAnalyze.trim()) {
+      alert("Please record or enter consultation notes first.");
+      return;
+    }
+
+    setAnalyzingAi(true);
+    try {
+      const data = await apiRequest("/api/consultation/analyze-voice/", {
+        method: "POST",
+        body: JSON.stringify({
+          transcript: textToAnalyze,
+          patient_id: currentPatient?.id || 12,
+          doctor_id: doctorId || 2,
+          location: currentPatient?.location || "Colombo District",
+          language: consultationLanguage,
+          vitals: doctorVitals,
+        }),
+      });
+
+      if (data && (data.status === "success" || data.status === "warning" || data.payload)) {
+        setAiAnalysis(data.payload);
+        const detectedV = data.payload.clinical_vitals || data.payload.extracted_clinical_notes?.vital_signs_mentioned;
+        if (detectedV) {
+          setDoctorVitals(prev => ({
+            heart_rate: prev.heart_rate || detectedV.heart_rate || "",
+            blood_pressure: prev.blood_pressure || detectedV.blood_pressure || "",
+            temperature: prev.temperature || detectedV.temperature || "",
+            spo2: prev.spo2 || detectedV.spo2 || "",
+            respiratory_rate: prev.respiratory_rate || detectedV.respiratory_rate || "",
+            stethoscope_auscultation: prev.stethoscope_auscultation && prev.stethoscope_auscultation !== "Normal Vesicular (Clear)"
+              ? prev.stethoscope_auscultation
+              : (detectedV.stethoscope_auscultation || "Normal Vesicular (Clear)"),
+          }));
+        }
+      } else {
+        alert(data.message || data.error || "AI Model could not identify clinical symptoms from this text.");
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Voice analysis failed";
+      alert("Error: " + msg);
+    } finally {
+      setAnalyzingAi(false);
+    }
+  };
+
+  const handleAnalyzeVoiceConsultation = async () => {
+    await handleAnalyzeVoiceConsultationWithText(transcript);
+  };
+
+  // Filter past prescriptions based on search input
+  const filteredPastPrescriptions = (currentPatient?.pastPrescriptions || []).filter((rx) =>
+    (rx.diagnosis || "").toLowerCase().includes(historySearch.toLowerCase()) ||
+    (rx.doctor || "").toLowerCase().includes(historySearch.toLowerCase()) ||
+    (rx.medicines || []).some((m) => (m.name || "").toLowerCase().includes(historySearch.toLowerCase()))
+  );
 
   return (
     <div className="flex flex-1 flex-col text-slate-900">
       
-      <div className="mx-auto w-full max-w-[1700px] px-4 pt-6 sm:px-6">
-        <h1 className="text-2xl font-extrabold tracking-tight">Doctor Dashboard</h1>
-        <p className="mt-1 text-xs text-slate-500">Patient details, consultation notes, prescription history and clinical schedule.</p>
-        <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
-          <strong>Sample patient overview.</strong> Queue, patient details, notes and past prescriptions use the illustrative data. Voice input is a simulation. The schedule uses the existing backend.
-        </p>
+      {/* ========================================================================= */}
+      {/* 1. TOP HEADER: Site Logo (Left), Doctor Info, Settings, Logout (Right)    */}
+      {/* ========================================================================= */}
+      <div className="mx-auto w-full max-w-[1700px] px-4 pt-6 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight">Doctor Clinical Dashboard</h1>
+          <p className="mt-1 text-xs text-slate-500">Live consultation, AI voice diagnostics, real-time queue, and prescription history.</p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => {
+              setIsInitialLoginPrompt(false);
+              setShowAvailabilityModal(true);
+            }}
+            className={`group flex items-center gap-3 px-4 py-2 rounded-2xl border transition-all cursor-pointer shadow-sm hover:shadow-md ${
+              isAvailable
+                ? "bg-gradient-to-r from-emerald-500/10 via-emerald-50 to-teal-50 border-emerald-300 hover:border-emerald-400"
+                : "bg-slate-100/90 border-slate-300 hover:border-slate-400"
+            }`}
+            title="Click to adjust live availability hours or go offline"
+          >
+            <div className="relative flex items-center justify-center">
+              {isAvailable ? (
+                <>
+                  <span className="animate-ping absolute inline-flex h-3.5 w-3.5 rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 shadow-sm shadow-emerald-500/50"></span>
+                </>
+              ) : (
+                <span className="inline-flex rounded-full h-3 w-3 bg-slate-400"></span>
+              )}
+            </div>
+
+            <div className="text-left">
+              <div className="flex items-center gap-1.5">
+                <span className={`text-xs font-black tracking-wide ${isAvailable ? "text-emerald-900" : "text-slate-700"}`}>
+                  {isAvailable ? "ACCEPTING PATIENTS" : "CURRENTLY OFFLINE"}
+                </span>
+                <span className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md border ${
+                  isAvailable 
+                    ? "bg-emerald-600 text-white border-emerald-600 shadow-xs" 
+                    : "bg-slate-200 text-slate-600 border-slate-300"
+                }`}>
+                  {isAvailable ? "LIVE" : "PAUSED"}
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-500 font-medium flex items-center gap-1">
+                <Clock className="w-2.5 h-2.5" />
+                {isAvailable 
+                  ? `Available Until: ${availableUntilDisplay || availableUntilTime} (Click to edit)`
+                  : "Click here to set available time & accept bookings"}
+              </p>
+            </div>
+
+            <div className={`p-1.5 rounded-xl border transition-all ml-1 ${
+              isAvailable 
+                ? "bg-emerald-100 text-emerald-800 border-emerald-200 group-hover:bg-emerald-200" 
+                : "bg-white text-slate-500 border-slate-200 group-hover:bg-slate-200"
+            }`}>
+              <Power className="w-3.5 h-3.5" />
+            </div>
+          </button>
+          <Link
+            href="/doctor/prescription-workspace"
+            className="hidden sm:flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-md shadow-purple-600/20 transition-all cursor-pointer"
+          >
+            <Pill className="w-3.5 h-3.5" />
+            Prescription Workspace
+          </Link>
+        </div>
       </div>
 
       {/* ========================================================================= */}
@@ -676,13 +1055,13 @@ export default function DoctorDashboard() {
       {/* Column 2 (5/12): Current Patient & Central Voice Mic                      */}
       {/* Column 3 (4/12): Patient Reception & Past Prescription History (Right)   */}
       {/* ========================================================================= */}
-      <main className="flex-grow max-w-[1700px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-2 2xl:grid-cols-12 gap-6">
+      <main className="flex-grow max-w-[1700px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
 
         {/* ======================================================================= */}
         {/* ======================================================================= */}
         {/* COLUMN 1: "Next Patient" Queue OR Doctor Scheduled Tasks (get_tasks)    */}
         {/* ======================================================================= */}
-        <div className="xl:col-span-1 2xl:col-span-3 space-y-4">
+        <div className="lg:col-span-3 space-y-4">
 
           {/* Tab Switcher: Queue vs Tasks */}
           <div className="flex p-1 bg-slate-200/80 rounded-2xl border border-slate-300/60">
@@ -714,62 +1093,170 @@ export default function DoctorDashboard() {
           {sidebarTab === "queue" && (
             <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Live Consultation Queue</span>
-                <span className="text-xs font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
-                  {currentPatientIndex + 1} of {queue.length}
-                </span>
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">Live Consultation Queue</span>
+                  <span className="text-[10px] text-slate-400">
+                    {queue.length > 0 ? `Patient ${currentPatientIndex + 1} of ${queue.length}` : "No active bookings"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => fetchDoctorQueue()}
+                    disabled={queueLoading}
+                    className="p-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition-all cursor-pointer"
+                    title="Refresh Live Queue"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${queueLoading ? "animate-spin text-purple-600" : ""}`} />
+                  </button>
+                  {isUsingDemoQueue ? (
+                    <span className="text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">
+                      Demo Mode
+                    </span>
+                  ) : (
+                    <span className="text-xs font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
+                      Live ({queue.length})
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* BIG NEXT PATIENT BUTTON */}
-              <button
-                onClick={handleNextPatient}
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-extrabold text-sm shadow-lg shadow-purple-600/25 hover:shadow-purple-600/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Next Patient</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              {/* Live Queue Statistics Strip */}
+              <div className="grid grid-cols-4 gap-1 p-2 bg-slate-50 rounded-2xl border border-slate-200/80 text-center">
+                <div className="p-1">
+                  <span className="text-[9px] uppercase font-bold text-slate-400 block">Total</span>
+                  <span className="text-xs font-black text-slate-800">{queueStats.total || queue.length}</span>
+                </div>
+                <div className="p-1 border-l border-slate-200">
+                  <span className="text-[9px] uppercase font-bold text-amber-600 block">Waiting</span>
+                  <span className="text-xs font-black text-amber-700">{queueStats.waiting}</span>
+                </div>
+                <div className="p-1 border-l border-slate-200">
+                  <span className="text-[9px] uppercase font-bold text-purple-600 block">Serving</span>
+                  <span className="text-xs font-black text-purple-700">{queueStats.serving}</span>
+                </div>
+                <div className="p-1 border-l border-slate-200">
+                  <span className="text-[9px] uppercase font-bold text-emerald-600 block">Done</span>
+                  <span className="text-xs font-black text-emerald-700">{queueStats.completed}</span>
+                </div>
+              </div>
 
-              {/* Waiting Queue List */}
+              {/* Doctor Availability Live Alert in Queue */}
+              {!isAvailable ? (
+                <div 
+                  onClick={() => {
+                    setIsInitialLoginPrompt(false);
+                    setShowAvailabilityModal(true);
+                  }}
+                  className="p-3 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between cursor-pointer hover:bg-amber-100/70 transition-all shadow-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                    <div>
+                      <div className="text-[11px] font-bold text-amber-900">Currently Offline</div>
+                      <div className="text-[10px] text-amber-700">Patients cannot book live queue tokens</div>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-extrabold bg-amber-600 text-white px-2.5 py-1 rounded-xl shadow-xs hover:bg-amber-700">
+                    Go Live
+                  </span>
+                </div>
+              ) : (
+                <div 
+                  onClick={() => {
+                    setIsInitialLoginPrompt(false);
+                    setShowAvailabilityModal(true);
+                  }}
+                  className="p-3 bg-emerald-50/90 border border-emerald-200 rounded-2xl flex items-center justify-between cursor-pointer hover:bg-emerald-100/80 transition-all shadow-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="relative flex h-2.5 w-2.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
+                    </span>
+                    <div>
+                      <div className="text-[11px] font-bold text-emerald-900">Accepting Appointments</div>
+                      <div className="text-[10px] text-emerald-700">Until {availableUntilDisplay || availableUntilTime} &bull; Click to adjust</div>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-white border border-emerald-300 px-2 py-0.5 rounded-lg shadow-xs">
+                    Adjust
+                  </span>
+                </div>
+              )}
+
+              {/* DYNAMIC CALL / SERVE / COMPLETE BUTTONS */}
+              {currentPatient ? (
+                <div className="space-y-2">
+                  {currentPatient.status === "serving" ? (
+                    <button
+                      onClick={handleCompleteConsultation}
+                      disabled={updatingQueueStatus}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs shadow-md shadow-emerald-600/20 hover:shadow-emerald-600/35 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>{updatingQueueStatus ? "Updating..." : `Complete Consultation (${currentPatient.token})`}</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleCallPatient(currentPatient)}
+                      disabled={updatingQueueStatus}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-extrabold text-xs shadow-md shadow-purple-600/20 hover:shadow-purple-600/35 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Radio className="w-4 h-4 animate-pulse" />
+                      <span>{updatingQueueStatus ? "Updating..." : `Call & Serve Token ${currentPatient.token}`}</span>
+                    </button>
+                  )}
+
+                  <button
+                    onClick={handleNextPatient}
+                    disabled={updatingQueueStatus}
+                    className="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Next Patient in Queue</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : null}
+
+              {/* Waiting Queue List or Empty State */}
               <div className="space-y-2.5 pt-2 border-t border-slate-100">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Queue Timeline</div>
                 
-                <div className="space-y-2 max-h-[550px] overflow-y-auto pr-1">
-                  {queue.map((p, idx) => {
-                    const isActive = idx === currentPatientIndex;
-                    const isCompleted = idx < currentPatientIndex;
+                {queue.length === 0 ? (
+                  <div className="p-6 text-center bg-slate-50 border border-slate-200/80 rounded-2xl text-xs text-slate-500 space-y-2">
+                    <Users className="w-7 h-7 text-purple-400 mx-auto" />
+                    <p className="font-bold text-slate-800">No Patients in Queue</p>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      No appointments booked for this date yet. Bookings from the Patient Portal or Mobile App will automatically flow here!
+                    </p>
+                    <button
+                      onClick={() => {
+                        setQueue(SAMPLE_QUEUE);
+                        setIsUsingDemoQueue(true);
+                        setCurrentPatientIndex(0);
+                      }}
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-purple-700 hover:text-purple-900 bg-purple-50 px-3 py-1.5 rounded-xl border border-purple-200 cursor-pointer transition-all"
+                    >
+                      <span>Load Demo Queue Preview</span>
+                      <ChevronRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-[550px] overflow-y-auto pr-1">
+                    {queue.map((p, idx) => {
+                      const isActive = idx === currentPatientIndex;
+                      const isServing = p.status === "serving";
+                      const isCompleted = p.status === "completed";
 
-                    return (
-                      <button
-                        type="button"
-                        aria-label={`Select sample patient ${p.name}`}
-                        key={p.id}
-                        onClick={() => {
-                          setCurrentPatientIndex(idx);
-                          setSelectedReceipt(null);
-                        }}
-                        className={`p-3 rounded-2xl border transition-all cursor-pointer flex w-full items-center justify-between text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-600 ${
-                          isActive
-                            ? "bg-purple-50/80 border-purple-300 shadow-sm"
-                            : isCompleted
-                              ? "bg-slate-50/80 border-slate-200 opacity-60"
-                              : "bg-white border-slate-200 hover:border-slate-300"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className={`text-xs font-black px-2 py-1 rounded-xl ${
+                      return (
+                        <div
+                          key={p.id}
+                          onClick={() => {
+                            setCurrentPatientIndex(idx);
+                            setSelectedReceipt(null);
+                          }}
+                          className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
                             isActive
-<<<<<<< Updated upstream
-                              ? "bg-purple-600 text-white shadow-sm"
-                              : isCompleted
-                                ? "bg-emerald-100 text-emerald-700"
-                                : "bg-slate-100 text-slate-700"
-                          }`}>
-                            {p.token}
-                          </span>
-                          <div>
-                            <h4 className="text-xs font-bold text-slate-900 leading-snug">{p.name}</h4>
-                            <span className="text-[10px] text-slate-500">{p.age} Yrs &bull; {p.gender}</span>
-=======
                               ? "bg-purple-50/80 border-purple-300 shadow-sm"
                               : isServing
                                 ? "bg-emerald-50/70 border-emerald-200"
@@ -822,30 +1309,12 @@ export default function DoctorDashboard() {
                                 Waiting
                               </span>
                             )}
->>>>>>> Stashed changes
                           </div>
                         </div>
-
-                        <div className="text-right">
-                          <span className="text-[10px] text-slate-400 flex items-center gap-1 font-mono">
-                            <Clock className="w-3 h-3 text-slate-400" />
-                            {p.time}
-                          </span>
-                          {isActive && (
-                            <span className="text-[9px] font-bold text-purple-700 uppercase tracking-wide">
-                              Consulting
-                            </span>
-                          )}
-                          {isCompleted && (
-                            <span className="text-[9px] font-bold text-emerald-600 flex items-center gap-0.5 justify-end">
-                              <CheckCircle2 className="w-3 h-3" /> Done
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
             </div>
@@ -889,7 +1358,6 @@ export default function DoctorDashboard() {
                 </span>
                 <input
                   type="date"
-                  aria-label="Schedule date"
                   value={selectedTaskDate}
                   onChange={(e) => setSelectedTaskDate(e.target.value)}
                   className="px-2 py-1 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-900 focus:outline-none focus:border-purple-600 cursor-pointer"
@@ -930,7 +1398,7 @@ export default function DoctorDashboard() {
                       high: "bg-amber-100 text-amber-800 border-amber-200",
                       medium: "bg-blue-100 text-blue-800 border-blue-200",
                       low: "bg-slate-100 text-slate-700 border-slate-200",
-                    }[task.priority.toLowerCase()] || "bg-slate-100 text-slate-700";
+                    }[(task.priority || "medium").toLowerCase()] || "bg-slate-100 text-slate-700";
 
                     return (
                       <div
@@ -993,7 +1461,7 @@ export default function DoctorDashboard() {
         {/* ======================================================================= */}
         {/* COLUMN 2: Current Patient Details + Central Voice Mic (5 / 12 Cols)     */}
         {/* ======================================================================= */}
-        <div className="xl:col-span-1 2xl:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-6">
 
           {/* --------------------------------------------------------------------- */}
           {/* A. CURRENT PATIENT DETAILS BANNER                                    */}
@@ -1014,6 +1482,21 @@ export default function DoctorDashboard() {
                         <span className="text-xs bg-purple-100 text-purple-700 font-bold px-2 py-0.5 rounded-full">
                           Token {currentPatient.token}
                         </span>
+                        {currentPatient.status === "serving" ? (
+                          <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-ping"></span>
+                            In Consultation
+                          </span>
+                        ) : currentPatient.status === "completed" ? (
+                          <span className="text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-xs">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            Completed
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-0.5 rounded-full shadow-xs">
+                            Waiting in Queue
+                          </span>
+                        )}
                         <span className="text-[11px] font-mono text-slate-500 font-semibold">
                           ID: {currentPatient.id}
                         </span>
@@ -1024,6 +1507,12 @@ export default function DoctorDashboard() {
                         <span><strong>Gender:</strong> {currentPatient.gender}</span>
                         <span className="text-slate-300">&bull;</span>
                         <span><strong>Blood Group:</strong> <strong className="text-purple-700">{currentPatient.bloodGroup}</strong></span>
+                        {currentPatient.phone && (
+                          <>
+                            <span className="text-slate-300">&bull;</span>
+                            <span><strong>Phone:</strong> {currentPatient.phone}</span>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1099,39 +1588,122 @@ export default function DoctorDashboard() {
               <Sparkles className="w-4 h-4 text-purple-600" />
               Live Consultation Voice Diagnostic Engine
             </span>
-            <p className="text-xs text-slate-500 max-w-md mb-6">
+            <p className="text-xs text-slate-500 max-w-md mb-4">
               Click the microphone to record clinical dialogue. AI automatically captures symptoms and medication requests.
             </p>
 
-            {/* Central Animated Mic Button */}
-            <div className="relative mb-6">
+            {/* Consultation Language Selector Pill */}
+            <div className="mb-5 flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 shadow-inner">
+              <span className="text-[11px] font-semibold text-slate-500 px-2">Speech Lang:</span>
+              <button
+                type="button"
+                onClick={() => setConsultationLanguage("si")}
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
+                  consultationLanguage === "si"
+                    ? "bg-purple-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+                }`}
+              >
+                🇱🇰 සිංහල (Sinhala)
+              </button>
+              <button
+                type="button"
+                onClick={() => setConsultationLanguage("en")}
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
+                  consultationLanguage === "en"
+                    ? "bg-purple-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+                }`}
+              >
+                🇬🇧 English
+              </button>
+              <button
+                type="button"
+                onClick={() => setConsultationLanguage("auto")}
+                className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all ${
+                  consultationLanguage === "auto"
+                    ? "bg-purple-600 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+                }`}
+              >
+                🌐 Auto
+              </button>
+            </div>
+
+            {/* Central Animated Mic Button & Recording Controls */}
+            <div className="relative mb-5 flex flex-col items-center">
               {isListening && (
                 <>
-                  <div className="absolute -inset-4 rounded-full bg-purple-500/20 animate-ping" />
-                  <div className="absolute -inset-8 rounded-full bg-purple-500/10 animate-pulse" />
+                  <div className="absolute -inset-4 rounded-full bg-rose-500/20 animate-ping" />
+                  <div className="absolute -inset-8 rounded-full bg-rose-500/10 animate-pulse" />
                 </>
               )}
 
               <button
                 onClick={toggleListening}
-                className={`relative w-24 h-24 rounded-full flex flex-col items-center justify-center transition-all duration-300 shadow-xl cursor-pointer ${
+                disabled={isWhisperTranscribing}
+                className={`relative w-24 h-24 rounded-full flex flex-col items-center justify-center transition-all duration-300 shadow-xl cursor-pointer disabled:opacity-50 ${
                   isListening
-                    ? "bg-purple-600 text-white shadow-purple-600/40 scale-105"
+                    ? "bg-rose-600 text-white shadow-rose-600/40 scale-105"
+                    : isWhisperTranscribing
+                    ? "bg-purple-600 text-white shadow-purple-600/40 animate-pulse"
                     : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-2 border-slate-300 hover:border-purple-400"
                 }`}
               >
-                {isListening ? (
+                {isWhisperTranscribing ? (
+                  <>
+                    <RefreshCw className="w-8 h-8 animate-spin" />
+                    <span className="text-[9px] font-bold mt-1">Whisper...</span>
+                  </>
+                ) : isListening ? (
                   <>
                     <Mic className="w-9 h-9 animate-bounce" />
-                    <span className="text-[10px] font-bold mt-1">Listening...</span>
+                    <span className="text-[10px] font-bold mt-1">
+                      {String(Math.floor(recordingSeconds / 60)).padStart(2, "0")}:
+                      {String(recordingSeconds % 60).padStart(2, "0")}
+                    </span>
                   </>
                 ) : (
                   <>
                     <MicOff className="w-8 h-8 text-slate-500" />
-                    <span className="text-[10px] font-bold text-slate-500 mt-1">Start Voice</span>
+                    <span className="text-[10px] font-bold text-slate-500 mt-1">Record Audio</span>
                   </>
                 )}
               </button>
+
+              {/* Status Indicator under Mic */}
+              <div className="mt-3 flex items-center gap-2">
+                {isListening ? (
+                  <span className="text-xs font-bold text-rose-600 flex items-center gap-1.5 animate-pulse">
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+                    Recording live consultation audio... Click mic to stop & transcribe with Whisper
+                  </span>
+                ) : isWhisperTranscribing ? (
+                  <span className="text-xs font-bold text-purple-600 flex items-center gap-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    OpenAI Whisper ASR is transcribing clinical audio...
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-400 font-medium">Or</span>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 text-xs font-bold border border-purple-200 transition-all cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      Upload Audio File (.wav/.mp3/.webm)
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="audio/*"
+                      onChange={handleAudioFileUpload}
+                      className="hidden"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Live Real-time Transcript Area */}
@@ -1141,25 +1713,59 @@ export default function DoctorDashboard() {
                   <Activity className="w-3.5 h-3.5 text-purple-600" />
                   Real-Time Clinical Transcript
                 </span>
-                {isListening && (
-                  <span className="flex items-center gap-1.5 text-[10px] text-purple-700 font-bold bg-purple-100 px-2 py-0.5 rounded-full">
-                    <span className="w-2 h-2 rounded-full bg-purple-600 animate-ping"></span>
-                    Capturing Audio
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
+                    Auto Speaker &amp; Symptoms Detection
                   </span>
-                )}
+                  {isListening && (
+                    <span className="flex items-center gap-1.5 text-[10px] text-purple-700 font-bold bg-purple-100 px-2 py-0.5 rounded-full">
+                      <span className="w-2 h-2 rounded-full bg-purple-600 animate-ping"></span>
+                      Capturing Audio
+                    </span>
+                  )}
+                </div>
               </div>
               <textarea
-                aria-label="Consultation notes"
                 value={transcript}
                 onChange={(e) => setTranscript(e.target.value)}
-                rows={2}
+                rows={3}
                 className="w-full bg-transparent border-none text-xs text-slate-800 focus:outline-none resize-none font-medium leading-relaxed"
                 placeholder="Doctor consultation notes will appear here in real time..."
               />
+
+              {/* Action Buttons: Clear & Analyze with AI Engine */}
+              <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTranscript("");
+                    setAiAnalysis(null);
+                  }}
+                  className="text-[11px] font-bold text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                >
+                  Clear Notes
+                </button>
+                <button
+                  type="button"
+                  disabled={analyzingAi || !transcript.trim()}
+                  onClick={handleAnalyzeVoiceConsultation}
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-2 shadow-md shadow-purple-600/25 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {analyzingAi ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      Analyzing with AI Engine...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Extract Symptoms & Predict Condition
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
-<<<<<<< Updated upstream
-=======
             {/* AI DIAGNOSTIC & CLINICAL INTELLIGENCE RESULTS CARD */}
             {aiAnalysis && (() => {
               const activeDiagnosis = selectedCondition || aiAnalysis.primary_diagnosis;
@@ -1452,7 +2058,6 @@ export default function DoctorDashboard() {
               );
             })()}
 
->>>>>>> Stashed changes
           </section>
 
         </div>
@@ -1460,9 +2065,124 @@ export default function DoctorDashboard() {
         {/* ======================================================================= */}
         {/* COLUMN 3 (RIGHT): PATIENT PAST PRESCRIPTION & RECEPTION HISTORY (4/12) */}
         {/* ======================================================================= */}
-        <div className="xl:col-span-2 2xl:col-span-4 space-y-4">
+        <div className="lg:col-span-4 space-y-4">
           
-          <PrescriptionHistory />
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm space-y-4 flex flex-col justify-between min-h-[640px]">
+            
+            <div className="space-y-4">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
+                    <History className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                      Prescription History
+                    </h3>
+                    <p className="text-[10px] text-slate-500">
+                      Past receipts & medications for {currentPatient?.name}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[10px] font-bold bg-purple-50 text-purple-700 px-2.5 py-0.5 rounded-full border border-purple-200">
+                  {currentPatient?.pastPrescriptions.length || 0} Records
+                </span>
+              </div>
+
+              {/* Search in Past Prescriptions */}
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search past medicine, diagnosis..."
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-purple-600"
+                />
+              </div>
+
+              {/* Past Prescriptions Timeline / Receipt List */}
+              <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+                {filteredPastPrescriptions.length === 0 ? (
+                  <div className="py-12 text-center text-slate-400 text-xs">
+                    <History className="w-8 h-8 mx-auto mb-2 text-slate-300" />
+                    <p className="font-semibold text-slate-500">No past prescription history found.</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">Previous treatment records will appear here.</p>
+                  </div>
+                ) : (
+                  filteredPastPrescriptions.map((rx) => {
+                    const isSelected = selectedReceipt?.id === rx.id;
+
+                    return (
+                      <div
+                        key={rx.id}
+                        onClick={() => setSelectedReceipt(isSelected ? null : rx)}
+                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer space-y-2.5 ${
+                          isSelected
+                            ? "bg-purple-50/70 border-purple-300 shadow-sm"
+                            : "bg-slate-50/70 hover:bg-slate-100/70 border-slate-200"
+                        }`}
+                      >
+                        {/* Receipt Top: Date, Receipt ID, Diagnosis Badge */}
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <Calendar className="w-3 h-3 text-purple-600" />
+                              <span className="text-xs font-bold text-slate-900">{rx.date}</span>
+                              <span className="text-[10px] font-mono text-slate-400">({rx.receiptNumber})</span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 font-medium block mt-0.5">
+                              {rx.doctor} &bull; {rx.clinic}
+                            </span>
+                          </div>
+
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 uppercase tracking-wide shrink-0">
+                            {rx.diagnosis}
+                          </span>
+                        </div>
+
+                        {/* Prescribed Medicines List */}
+                        <div className="space-y-1.5 pt-2 border-t border-slate-200/60">
+                          {rx.medicines.map((med, mIdx) => (
+                            <div key={mIdx} className="flex justify-between items-center text-xs bg-white p-2 rounded-xl border border-slate-200/50">
+                              <div className="flex items-center gap-1.5">
+                                <Pill className="w-3 h-3 text-purple-600 shrink-0" />
+                                <span className="font-bold text-slate-800 text-[11px]">{med.name}</span>
+                              </div>
+                              <div className="text-right">
+                                <span className="text-[10px] text-slate-600 font-mono font-semibold block">{med.dosage}</span>
+                                <span className="text-[9px] text-slate-400 block">{med.frequency}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Doctor's Past Notes if present */}
+                        {rx.notes && (
+                          <p className="text-[10px] text-slate-600 italic bg-white/80 p-2 rounded-xl border border-slate-200/40">
+                            &ldquo;{rx.notes}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+            </div>
+
+            {/* Quick Practice Tip Box */}
+            <div className="pt-3 border-t border-slate-100">
+              <div className="p-3 bg-purple-50/60 border border-purple-100 rounded-2xl flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+                <p className="text-[11px] text-slate-600 leading-snug">
+                  <strong>Clinical Safety Note:</strong> Verify patient antibiotic sensitivity against previous responses prior to prescribing.
+                </p>
+              </div>
+            </div>
+
+          </div>
 
         </div>
 
@@ -1483,7 +2203,6 @@ export default function DoctorDashboard() {
                 </div>
               </div>
               <button
-                aria-label="Close new task form"
                 onClick={() => setShowNewTaskModal(false)}
                 className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
@@ -1590,6 +2309,207 @@ export default function DoctorDashboard() {
         </div>
       )}
 
+      {/* ========================================================================= */}
+      {/* 5. DOCTOR LIVE AVAILABILITY ADJUST MODAL & ON-LOGIN PROMPT                */}
+      {/* ========================================================================= */}
+      {showAvailabilityModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            
+            {/* Modal Header */}
+            <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-purple-950 p-6 text-white relative">
+              <button
+                onClick={() => {
+                  setShowAvailabilityModal(false);
+                  setIsInitialLoginPrompt(false);
+                }}
+                className="absolute top-5 right-5 p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center gap-2 mb-2">
+                <span className={`text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full border ${
+                  isAvailable 
+                    ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/30" 
+                    : "bg-purple-500/20 text-purple-200 border-purple-400/30"
+                }`}>
+                  {isInitialLoginPrompt ? "Doctor Login Check" : "Live Availability Control"}
+                </span>
+              </div>
+
+              <h3 className="text-xl font-black tracking-tight text-white flex items-center gap-2">
+                <Clock className="w-5 h-5 text-purple-400" />
+                {isInitialLoginPrompt ? `Welcome, ${doctorName}!` : "Adjust Consultation Hours"}
+              </h3>
+              <p className="text-xs text-purple-200/80 mt-1 leading-relaxed">
+                {isInitialLoginPrompt 
+                  ? "Are you currently accepting patient appointments today? Adjust until what time you will be available for queue tokens."
+                  : "Set or adjust your active window. Patients on the mobile app can only book queue numbers while you are live."}
+              </p>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 space-y-5">
+              
+              {/* Online / Offline Selection */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Consultation Status
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsAvailable(true)}
+                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
+                      isAvailable
+                        ? "bg-emerald-50 border-emerald-300 text-emerald-950 shadow-sm ring-2 ring-emerald-500/30"
+                        : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    <div className={`p-2 rounded-xl ${isAvailable ? "bg-emerald-500 text-white shadow-xs" : "bg-slate-200 text-slate-500"}`}>
+                      <CheckCircle2 className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-extrabold leading-tight">Accept Patients</div>
+                      <div className="text-[10px] opacity-75">Online & Live</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsAvailable(false)}
+                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-3 ${
+                      !isAvailable
+                        ? "bg-rose-50 border-rose-300 text-rose-950 shadow-sm ring-2 ring-rose-500/30"
+                        : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    <div className={`p-2 rounded-xl ${!isAvailable ? "bg-rose-500 text-white shadow-xs" : "bg-slate-200 text-slate-500"}`}>
+                      <Power className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-extrabold leading-tight">Remain Offline</div>
+                      <div className="text-[10px] opacity-75">Pause Bookings</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              {/* Working Window / Available Until (if Online is chosen) */}
+              {isAvailable && (
+                <div className="space-y-3 bg-purple-50/50 p-4 rounded-2xl border border-purple-100 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-purple-600" />
+                      Available Until (Consultation End Time):
+                    </label>
+                    <span className="text-xs font-black text-purple-700 bg-purple-100 px-2 py-0.5 rounded-lg font-mono">
+                      {availableUntilTime}
+                    </span>
+                  </div>
+
+                  {/* 1-Click Quick Time Presets */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      Quick Adjust Presets:
+                    </span>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setAvailableUntilTime(getOffsetTime(1, 0))}
+                        className="py-1.5 px-2 bg-white hover:bg-purple-100 border border-slate-200 hover:border-purple-300 rounded-xl text-xs font-bold text-slate-700 hover:text-purple-700 transition-all cursor-pointer"
+                      >
+                        +1 Hour
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAvailableUntilTime(getOffsetTime(2, 0))}
+                        className="py-1.5 px-2 bg-white hover:bg-purple-100 border border-slate-200 hover:border-purple-300 rounded-xl text-xs font-bold text-slate-700 hover:text-purple-700 transition-all cursor-pointer"
+                      >
+                        +2 Hours
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAvailableUntilTime(getOffsetTime(3, 0))}
+                        className="py-1.5 px-2 bg-white hover:bg-purple-100 border border-slate-200 hover:border-purple-300 rounded-xl text-xs font-bold text-slate-700 hover:text-purple-700 transition-all cursor-pointer"
+                      >
+                        +3 Hours
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAvailableUntilTime("13:00")}
+                        className="py-1.5 px-2 bg-white hover:bg-purple-100 border border-slate-200 hover:border-purple-300 rounded-xl text-xs font-bold text-slate-700 hover:text-purple-700 transition-all cursor-pointer"
+                      >
+                        Until 1:00 PM
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAvailableUntilTime("15:00")}
+                        className="py-1.5 px-2 bg-white hover:bg-purple-100 border border-slate-200 hover:border-purple-300 rounded-xl text-xs font-bold text-slate-700 hover:text-purple-700 transition-all cursor-pointer"
+                      >
+                        Until 3:00 PM
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAvailableUntilTime("17:00")}
+                        className="py-1.5 px-2 bg-white hover:bg-purple-100 border border-slate-200 hover:border-purple-300 rounded-xl text-xs font-bold text-slate-700 hover:text-purple-700 transition-all cursor-pointer"
+                      >
+                        Until 5:00 PM
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Or Manual Custom Time */}
+                  <div className="pt-2 border-t border-purple-100 flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-slate-600">Custom Time Picker:</span>
+                    <input
+                      type="time"
+                      value={availableUntilTime}
+                      onChange={(e) => setAvailableUntilTime(e.target.value)}
+                      className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:border-purple-600 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAvailabilityModal(false);
+                    setIsInitialLoginPrompt(false);
+                  }}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingAvailability}
+                  onClick={() => handleUpdateAvailability(isAvailable, availableUntilTime)}
+                  className={`flex-1 py-2.5 rounded-xl text-white text-xs font-extrabold shadow-md transition-all cursor-pointer disabled:opacity-50 ${
+                    isAvailable
+                      ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25"
+                      : "bg-rose-600 hover:bg-rose-700 shadow-rose-600/25"
+                  }`}
+                >
+                  {savingAvailability 
+                    ? "Updating..." 
+                    : isAvailable 
+                      ? "Save & Go Live" 
+                      : "Confirm Offline"}
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      
 
     </div>
   );

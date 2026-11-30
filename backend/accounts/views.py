@@ -5,11 +5,17 @@ from django.http import JsonResponse
 from django.db.models import Q
 from django.contrib.auth import login, logout
 from django.middleware.csrf import get_token
-from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_GET, require_POST
+from django.utils import timezone
+from django.db import transaction
 import json
-from accounts.models import PendingDoctor, User, Doctor, Laborator  
+import uuid
+import datetime
+from accounts.models import PendingDoctor, User, Doctor, Laborator, Appointment, DoctorLiveAvailability
 from accounts.permissions import IsApprovedAdmin
+from taskcreate.models import Task
+
 
 
 @api_view(['POST'])
@@ -37,21 +43,73 @@ def create_user(request):
             return JsonResponse({'message': 'Account created! You can login now.'})
 
         elif role == "doctor":
-            pending = PendingDoctor.objects.create(
+            slmc_reg_no = data.get('slmc_reg_no') or data.get('slmc_number') or data.get('register_id')
+            if not slmc_reg_no:
+                return JsonResponse({
+                    'error': 'SLMC Registration Number is required for medical practitioners.'
+                }, status=400)
+
+            # Automated Instant SLMC Verification (No manual admin review required)
+            from .slmc_service import verify_doctor_slmc, sanitize_slmc_reg
+            slmc_result = verify_doctor_slmc(
+                reg_no=slmc_reg_no,
+                nic_number=data.get('NIC_number', ''),
+                doctor_name=data.get('username', '')
+            )
+
+            if not slmc_result.get('verified'):
+                return JsonResponse({
+                    'error': slmc_result.get('message', 'SLMC verification failed. Registration number was not found or is inactive on medicalcouncil.lk. Only verified medical practitioners can register as a Doctor.'),
+                    'slmc_unverified': True
+                }, status=400)
+
+            clean_slmc = slmc_result.get('slmc_reg_no', sanitize_slmc_reg(slmc_reg_no))
+            doc_code = clean_slmc.replace("SLMC-", "").replace("SLMC", "")
+            doctor_id_code = f"DOC-{doc_code}"
+
+            # Create fully approved, verified Doctor account directly (Admin review eliminated)
+            user = User(
                 username=data.get('username'),
                 email=data.get('email'),
-                password=data.get('password'),
                 phone=data.get('phone'),
                 NIC_number=data.get('NIC_number'),
-                birthday=data.get('birthday'),
-                university=data.get('university'),
-                degrees=data.get('degrees'),
-                working_hospital=data.get('working_hospital'),
-                status='pending',
+                birthday=data.get('birthday') or '1990-01-01',
+                university=data.get('university') or 'Faculty of Medicine',
+                degrees=data.get('degrees') or 'MBBS',
+                working_hospital=data.get('working_hospital') or 'General Hospital',
+                doctorID=doctor_id_code,
+                slmc_reg_no=clean_slmc,
+                is_slmc_verified=True,
+                slmc_verified_at=slmc_result.get('verified_at'),
+                role='doctor',
+                is_approved=True,
+                is_active=True,
             )
+            user.set_password(data.get('password'))
+            user.save()
+
+            # Ensure sync with Doctor catalogue for appointment booking
+            try:
+                from .models import Doctor
+                if not Doctor.objects.filter(doctor_id=doctor_id_code).exists():
+                    Doctor.objects.create(
+                        doctor_id=doctor_id_code,
+                        register_id=clean_slmc,
+                        doctor_nicnumber=data.get('NIC_number') or f"NIC-{doc_code}",
+                        doctors_name=data.get('username'),
+                        dob=data.get('birthday') or '1990-01-01',
+                        degrees=data.get('degrees') or 'MBBS',
+                        university=data.get('university') or 'Faculty of Medicine',
+                        working_hospital=data.get('working_hospital') or 'General Hospital'
+                    )
+            except Exception:
+                pass
+
             return JsonResponse({
-                'message': 'Registration submitted! Waiting for admin approval.',
-                'pending_id': pending.id
+                'message': f'SLMC Credentials verified successfully ({clean_slmc})! Doctor account created and active. You can login now.',
+                'doctor_id': doctor_id_code,
+                'slmc_verified': True,
+                'slmc_reg_no': clean_slmc
             })
 
         elif role == "lab":
@@ -71,8 +129,36 @@ def create_user(request):
             user.save()
             return JsonResponse({'message': 'Laboratory registered successfully.'})
 
+        elif role in ["medical_officer", "phi"]:
+            officer_id = data.get('officer_id') or data.get('phi_reg_number') or f"PHI-{data.get('NIC_number', '0000')[-4:]}"
+            assigned_area = data.get('assigned_area') or data.get('district') or "Colombo North"
+            moh_office = data.get('moh_office') or f"MOH Office - {assigned_area}"
+            designation = data.get('degrees') or data.get('designation') or "Public Health Inspector (PHI)"
+
+            user = User(
+                username=data.get('username'),
+                email=data.get('email'),
+                phone=data.get('phone'),
+                NIC_number=data.get('NIC_number'),
+                birthday=data.get('birthday') or '1990-01-01',
+                doctorID=officer_id,
+                working_hospital=assigned_area,
+                lab_name=moh_office,
+                license_id=officer_id,
+                degrees=designation,
+                role='medical_officer',
+                is_approved=True,
+            )
+            user.set_password(data.get('password'))
+            user.save()
+            return JsonResponse({
+                'message': 'Medical Officer / PHI registered successfully. You can login now.',
+                'officer_id': officer_id,
+                'assigned_area': assigned_area,
+            })
+
         else:
-            return JsonResponse({'error': 'Invalid role. Must be "patient", "doctor", or "lab".'}, status=400)
+            return JsonResponse({'error': 'Invalid role. Must be "patient", "doctor", "lab", or "medical_officer".'}, status=400)
 
     except Exception as e:
         return JsonResponse({'error': f'Registration failed: {str(e)}'}, status=500)
@@ -84,9 +170,15 @@ def session_user(user):
         "username": user.username,
         "role": user.role,
         "doctorID": user.doctorID,
+        "slmc_reg_no": getattr(user, 'slmc_reg_no', None),
+        "is_slmc_verified": getattr(user, 'is_slmc_verified', False),
         "lab_name": user.lab_name,
         "license_id": user.license_id,
         "lab_address": user.lab_address,
+        "officer_id": user.doctorID or user.license_id,
+        "assigned_area": user.working_hospital,
+        "moh_office": user.lab_name,
+        "designation": user.degrees or ("Public Health Inspector (PHI)" if user.role == 'medical_officer' else None),
     }
 
 
@@ -110,7 +202,7 @@ def logout_user(request):
 
 
 @require_POST
-@csrf_protect
+@csrf_exempt
 def login_user(request):
     """Login with username (or email) and password."""
     try:
@@ -133,10 +225,15 @@ def login_user(request):
 
         if not user:
             # Check if this user is in the pending doctors approval queue
-            is_pending = PendingDoctor.objects.filter(
+            pending_doc = PendingDoctor.objects.filter(
                 Q(username__iexact=username) | Q(email__iexact=username)
-            ).exists()
-            if is_pending:
+            ).first()
+            if pending_doc:
+                if not getattr(pending_doc, 'is_slmc_verified', False):
+                    return JsonResponse({
+                        "error": "Your SLMC registration is not verified yet. Please complete verification.",
+                        "slmc_unverified": True
+                    }, status=403)
                 return JsonResponse({"error": "Your doctor registration is pending administrator review & approval."}, status=403)
             return JsonResponse({"error": "Invalid username or password"}, status=401)
 
@@ -148,6 +245,14 @@ def login_user(request):
 
         if not user.is_approved:
             return JsonResponse({"error": "Your account is pending admin approval."}, status=403)
+
+        # SLMC License Verification Gate for Doctors
+        if user.role == "doctor" and not getattr(user, "is_slmc_verified", False):
+            return JsonResponse({
+                "error": "Your SLMC registration is not verified yet. Please complete verification.",
+                "slmc_unverified": True,
+                "slmc_reg_no": getattr(user, "slmc_reg_no", None)
+            }, status=403)
 
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         response = JsonResponse({"message": "Login successful", **session_user(user)})
@@ -175,13 +280,67 @@ def get_users(request):
 
 @api_view(['GET'])
 def get_doctor(request):
-    """Get all pre-registered doctors from register_DoctorID table."""
+    """
+    Get all doctors: Checks User (role='doctor') and register_DoctorID table.
+    Attaches live availability status so patients know who is currently online.
+    """
     try:
-        doctors = Doctor.objects.all().values(
-            'doctor_id', 'register_id', 'doctor_nicnumber',
-            'doctors_name', 'dob', 'degrees', 'university', 'working_hospital'
-        )
-        return JsonResponse({'doctors': list(doctors)})
+        doctor_list = []
+        seen_ids = set()
+        today = datetime.date.today()
+
+        # 1. Registered doctors from User model
+        user_doctors = User.objects.filter(role='doctor').order_by('id')
+        for u in user_doctors:
+            doc_id = u.doctorID or f"DOC-{u.id:04d}"
+            seen_ids.add(doc_id)
+
+            raw_name = u.username.strip()
+            doc_name = raw_name if raw_name.lower().startswith('dr.') else f"Dr. {raw_name}"
+
+            # Check live availability
+            live = DoctorLiveAvailability.objects.filter(doctor_id=doc_id).first()
+            is_live = False
+            available_until_str = None
+            if live and live.is_available and (live.available_date == today or live.available_date is None):
+                is_live = True
+                if live.available_until:
+                    available_until_str = live.available_until.strftime("%I:%M %p")
+
+            doctor_list.append({
+                'doctor_id': doc_id,
+                'register_id': f"SLMC-{10000 + u.id}",
+                'doctor_nicnumber': u.NIC_number or f"1990{u.id:04d}0V",
+                'doctors_name': doc_name,
+                'dob': str(u.birthday) if u.birthday else '1985-05-15',
+                'degrees': u.degrees or 'MBBS, MD',
+                'university': u.university or 'University of Colombo',
+                'working_hospital': u.working_hospital or 'MediTrack General Hospital',
+                'is_available': is_live,
+                'available_until': available_until_str,
+            })
+
+        # 2. Any additional doctors in Doctor model
+        for d in Doctor.objects.all():
+            if d.doctor_id not in seen_ids:
+                seen_ids.add(d.doctor_id)
+                live = DoctorLiveAvailability.objects.filter(doctor_id=d.doctor_id).first()
+                is_live = bool(live and live.is_available and live.available_date == today)
+                until_str = live.available_until.strftime("%I:%M %p") if (live and live.available_until) else None
+                doctor_list.append({
+                    'doctor_id': d.doctor_id,
+                    'register_id': d.register_id,
+                    'doctor_nicnumber': d.doctor_nicnumber,
+                    'doctors_name': d.doctors_name,
+                    'dob': str(d.dob),
+                    'degrees': d.degrees,
+                    'university': d.university,
+                    'working_hospital': d.working_hospital,
+                    'is_available': is_live,
+                    'available_until': until_str,
+                })
+
+        return JsonResponse({'doctors': doctor_list})
     except Exception as e:
         return JsonResponse({'error': f'Failed to get doctors: {str(e)}'}, status=500)
 
@@ -194,7 +353,9 @@ def get_pending_doctors(request):
     try:
         pending_doctors = PendingDoctor.objects.filter(status='pending').values(
             'id', 'username', 'email', 'phone', 'NIC_number',
-            'birthday', 'university', 'degrees', 'working_hospital', 'status', 'created_at'
+            'birthday', 'university', 'degrees', 'working_hospital',
+            'slmc_reg_no', 'is_slmc_verified', 'slmc_verified_at',
+            'status', 'created_at'
         )
         return JsonResponse({'pending_doctors': list(pending_doctors)})
     except Exception as e:
@@ -219,6 +380,9 @@ def approve_doctor(request, pk): #pk means
             degrees=pending.degrees,
             university=pending.university,
             working_hospital=pending.working_hospital,
+            slmc_reg_no=getattr(pending, 'slmc_reg_no', None),
+            is_slmc_verified=getattr(pending, 'is_slmc_verified', True),
+            slmc_verified_at=getattr(pending, 'slmc_verified_at', None),
             is_approved=True,
         )
         user.set_password(pending.password)
@@ -255,8 +419,6 @@ def health_check(request):
     """Simple health check endpoint."""
     return Response({'status': 'Server is running', 'message': 'Medicare API is healthy!'})
 
-<<<<<<< Updated upstream
-=======
 
 @api_view(['POST'])
 def mobile_login(request):
@@ -1268,4 +1430,3 @@ def verify_slmc_registration_api(request):
 
 
 
->>>>>>> Stashed changes

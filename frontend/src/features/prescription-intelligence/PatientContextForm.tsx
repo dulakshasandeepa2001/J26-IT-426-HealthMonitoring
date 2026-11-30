@@ -136,8 +136,6 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
     }
   }
 
-<<<<<<< Updated upstream
-=======
   async function handleSaveReportedHistory() {
     if (submitting.current || rx.loading || !weightValid) return;
     submitting.current = true;
@@ -159,7 +157,6 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
     }
   }
 
->>>>>>> Stashed changes
   return (
     <form onSubmit={submit} className="space-y-4">
       <p className="text-xs leading-relaxed text-slate-500">History is filled from this visit&apos;s reported analysis and saved patient history. Confirm it with the patient before saving. An empty or missing JSON list stays Unknown unless absence was confirmed.</p>
@@ -167,15 +164,6 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
         Saved patient history loaded. Confirm what is still current and update any changes before saving for this visit.
         {context.provenance.last_reviewed_at && ` Last reviewed: ${new Date(context.provenance.last_reviewed_at).toLocaleString()}.`}
       </p>}
-<<<<<<< Updated upstream
-      {prefill.hasReported && <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs text-blue-900">
-        <p className="font-semibold">Reported JSON history — doctor review required</p>
-        {prefill.reportedAllergies.length > 0 && <p className="mt-1">Reported allergies: {prefill.reportedAllergies.join(", ")}</p>}
-        {prefill.reportedMedicines.length > 0 && <p className="mt-1">Reported medicines: {prefill.reportedMedicines.join(", ")}</p>}
-        {draft && JSON.stringify(fields) !== JSON.stringify(prefill.fields) && <button type="button" className="mt-2 font-semibold underline" disabled={rx.loading} onClick={() => { setDraft(null); setReviewedKey(null); }}>Use reported and saved history</button>}
-        {reviewedForVisit && <p className="mt-1">Your saved review is retained. Edit the history if these reported details need correction or inclusion.</p>}
-      </div>}
-=======
       {prefill.hasReported && (
         <div className="rounded-2xl border border-blue-200 bg-blue-50/90 p-4 text-xs text-blue-900 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -240,7 +228,6 @@ export function PatientContextForm({ rx, editorRef }: { rx: ReturnType<typeof us
           )}
         </div>
       )}
->>>>>>> Stashed changes
       <div className="grid gap-3 sm:grid-cols-2" aria-label="Patient history summary">
         <div className="rounded-xl border border-slate-200 p-3 text-xs"><h3 className="font-semibold text-slate-700">Allergies</h3>
           <p className="mt-1 whitespace-pre-line" data-testid="allergy-summary">{allergyStatus === "confirmed" ? allergyText : allergyStatus === "none" ? "None reported" : "Unknown / not established"}</p>

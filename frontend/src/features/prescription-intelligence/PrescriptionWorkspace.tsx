@@ -1,27 +1,17 @@
 "use client";
 
 import Link from "next/link";
-<<<<<<< Updated upstream
-import { useCallback, useRef, useState } from "react";
-import { AlertTriangle, Check, ClipboardCheck, Loader2, Mic, RefreshCw, Stethoscope } from "lucide-react";
-import { usePrescription } from "./usePrescription";
-=======
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, ClipboardCheck, FileText, FlaskConical, Loader2, Mic, RefreshCw, Stethoscope, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
 import { usePrescription, type SelectedDiagnosis } from "./usePrescription";
->>>>>>> Stashed changes
 import { EncounterSelector } from "./EncounterSelector";
 import { PatientContextForm, type PatientHistoryEditorHandle } from "./PatientContextForm";
 import { AnalysisResult } from "./AnalysisResult";
 import { SixConditionDraftFlow } from "./SixConditionDraftFlow";
-<<<<<<< Updated upstream
-import { controlStyle, PageFrame, Section, Unavailable } from "./PageFrame";
-=======
 import { DoctorPrescriptionPad, usePrescriptionPadState } from "./DoctorPrescriptionPad";
 import { SmartMedicineRanker } from "./SmartMedicineRanker";
 import { controlStyle, PageFrame, Section } from "./PageFrame";
 import { LockedStep, WorkflowStepper, type WorkflowStep } from "./WorkflowStepper";
->>>>>>> Stashed changes
 
 function Badge({ label, variant }: { label: string; variant: "green" | "amber" | "rose" | "slate" }) {
   const colours = {
@@ -51,10 +41,6 @@ function readUi(visitId: string): WorkspaceUi {
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
-<<<<<<< Updated upstream
-export default function PrescriptionWorkspace({ requestedConsultation }: { requestedConsultation?: string }) {
-  const rx = usePrescription(requestedConsultation);
-=======
 export default function PrescriptionWorkspace({ requestedConsultation, selectedDiagnosis }: {
   requestedConsultation?: string; selectedDiagnosis?: SelectedDiagnosis;
 }) {
@@ -73,7 +59,6 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
   const showAiRanker = ui.rankingOpen;
   const viewMode = ui.view;
   const setViewMode = (view: WorkspaceUi["view"]) => updateUi({ view });
->>>>>>> Stashed changes
   const historyEditor = useRef<PatientHistoryEditorHandle>(null);
   const [clinicalHost, setClinicalHost] = useState<HTMLDivElement | null>(null);
   const reviewHistory = useCallback(() => historyEditor.current?.open(), []);
@@ -169,11 +154,7 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
             Patient information opens automatically when you press &quot;Accept &amp; Proceed to Prescription Workspace&quot; on the Doctor Dashboard.
           </LockedStep>
         )}
-<<<<<<< Updated upstream
-        <div id="patient-clinical-inputs" ref={setClinicalHost} className="mt-5 scroll-mt-24" />
-=======
         <div id="patient-clinical-inputs" ref={setClinicalHost} className={viewMode === "screening" && step4Done ? "mt-5 scroll-mt-24" : "hidden"} />
->>>>>>> Stashed changes
       </Section>
 
       {/* ── Step 3 · Voice analysis (left) and diagnosis confirmation (right) ── */}
@@ -239,9 +220,6 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
         </Section>
       </div>
 
-<<<<<<< Updated upstream
-      <SixConditionDraftFlow key={screeningKey} rx={rx} onReviewHistory={reviewHistory} clinicalHost={clinicalHost} />
-=======
       {/* ── Step 4 · AI Clinical Medicine Ranking ── */}
       <div id="step-ranking" className="scroll-mt-24 rounded-3xl border border-indigo-200/80 bg-gradient-to-r from-purple-50/80 via-indigo-50/50 to-white p-4 shadow-sm print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -358,7 +336,6 @@ export default function PrescriptionWorkspace({ requestedConsultation, selectedD
           </>
         )}
       </div>
->>>>>>> Stashed changes
 
     </PageFrame>
   );
