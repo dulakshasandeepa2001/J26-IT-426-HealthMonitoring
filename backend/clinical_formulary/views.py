@@ -7,14 +7,17 @@ from rest_framework.views import APIView
 
 from prescription_context.models import (
     PrescriptionContextConsultation as Consultation,
+    PrescriptionContextConsultationanalysis as Analysis,
     PrescriptionContextPatientcontext as PatientContext,
 )
 from prescription_context.patient_data import patient_age_months
-from prescription_context.reported_conditions import CONDITIONS as PATIENT_CONDITIONS
+from prescription_context.reported_conditions import CONDITIONS as PATIENT_CONDITIONS, _texts
 from prescription_context.views import DoctorAccess
 from prescription_context.voice_handoff import CONDITION_ALIASES
 from .formulary import CONDITIONS, content_hash, formulary_version, load_formulary
+from .ranking import model_info
 from .safety import PatientFacts, screen_condition, screen_medicine
+from .voice_scope import findings_from
 
 
 class FormularyView(DoctorAccess, APIView):
@@ -46,6 +49,17 @@ def confirmed_condition(consultation):
         if code in CONDITIONS:
             return diagnosis, code
     return diagnosis, None
+
+
+def consultation_findings(consultation):
+    """Symptoms heard in this visit's voice consultation (voice_scope finding codes), or None
+    when the visit has no transcript (the ranking then treats symptoms as unknown, not absent)."""
+    analysis = Analysis.objects.filter(consultation=consultation).first()
+    texts = _texts(analysis.payload) if analysis else []
+    if not texts:
+        return None
+    found, _ = findings_from({'transcript_summary': ' '.join(texts)})
+    return found
 
 
 def patient_facts(consultation, context, weight_override):
@@ -95,7 +109,8 @@ class MedicineScreeningView(DoctorAccess, APIView):
         facts, weight_source = patient_facts(consultation, context, data.get('weight_kg'))
         formulary = load_formulary()
         if medicines is None:
-            results = screen_condition(condition_code, facts, selected=data['selected']) if condition_code else []
+            results = screen_condition(condition_code, facts, selected=data['selected'],
+                                       findings=consultation_findings(consultation)) if condition_code else []
         else:
             candidates = {c['medicine']: c for c in formulary['conditions'][condition_code]['candidates']} if condition_code else {}
             results = []
@@ -120,6 +135,8 @@ class MedicineScreeningView(DoctorAccess, APIView):
                 'conditions': facts.conditions,
             },
             'results': results,
+            # Facts about the ranking model, shown only inside "AI Explanation" (None: guideline order was used).
+            'ranking_model': model_info() if medicines is None and any('ranking' in r for r in results) else None,
             'summary': {status: sum(r['status'] == status for r in results) for status in ('ok', 'caution', 'blocked', 'unrecognised')},
             'guidance': {key: condition[key] for key in ('advice', 'red_flags', 'not_recommended')} if condition else None,
         })

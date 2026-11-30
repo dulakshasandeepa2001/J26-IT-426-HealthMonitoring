@@ -51,3 +51,35 @@ From `backend/`:
 ```
 
 Training needs `xgboost` and `matplotlib` (installed in the project `.venv`).
+
+
+# Medicine ranking model (Explainable AI)
+
+Ranks the candidate medicines for the confirmed diagnosis and explains every rank. Used by
+`clinical_formulary/ranking.py`; the explanation is shown only in the "AI Explanation" panel of the ranking.
+
+- **Hybrid:** the safety rules (`safety.py`) run first and blocked medicines always go last; the
+  model orders the rest.
+- **Model:** XGBoost learning-to-rank (`rank:pairwise`) with monotone constraints, on 12 features:
+  first-line, optional, treats the illness itself, target symptom reported / not reported, needed as
+  an alternative, outside the target age group, all checks passed, other warnings, interaction or
+  duplicate, dose calculated, form hard for a young child. Symptoms come from the voice transcript.
+- **Explanation:** exact TreeSHAP contributions (`pred_contribs`): how much each factor raised or
+  lowered the score, and why a medicine is above or below its neighbour. This is model reasoning,
+  not medical evidence.
+- **Data:** synthetic consultations screened by the real safety engine. Labels come from a written,
+  provisional relevance policy (`ranking.relevance_policy`) until the doctor's rankings replace it.
+
+Retrain (from `backend/`):
+
+```
+..\.venv\Scripts\python.exe manage.py shell -c "from clinical_formulary.ml.train_ranker import main; main()"
+```
+
+With the doctor's review: fill the `doctor_rank` column of `doctor_review_sheet.csv` (1 = best),
+then run `main(doctor_labels='clinical_formulary/ml/doctor_review_sheet.csv')`.
+
+Outputs: `ranker_model.json`, `ranker_meta.json` (metrics, feature importance), `doctor_review_sheet.csv`.
+Metrics compare the rules-only order with the ML ranker on held-out consultations (NDCG@3, top-1).
+While the labels come from the policy, high agreement shows the model learned that policy, not
+clinical accuracy.

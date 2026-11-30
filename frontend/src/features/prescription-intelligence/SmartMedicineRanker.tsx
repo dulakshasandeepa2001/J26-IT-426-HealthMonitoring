@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle, AlertTriangle, Ban, CheckCircle, ChevronDown, ChevronUp, HelpCircle, Plus,
+  AlertCircle, AlertTriangle, Ban, BrainCircuit, CheckCircle, ChevronDown, ChevronUp, Plus,
   RefreshCw, Scale, ShieldAlert, ShieldCheck, Sparkles, X,
 } from "lucide-react";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
@@ -19,6 +19,21 @@ export interface ScreeningResult {
   status: "ok" | "caution" | "blocked" | "unrecognised"; needs_weight: boolean;
   pad_entry: PadEntry | null; overridable: boolean; rank?: number;
   checks: Record<CheckName, Severity | "not_applicable">; findings: ScreeningFinding[];
+  sources?: { title: string; url: string; verified: boolean }[];
+  /** ML ranking and its explanation (TreeSHAP contributions). Absent when the guideline order was used. */
+  ranking?: ModelRanking;
+}
+export interface RankingReason { text: string; impact: number }
+export interface RankingComparison { name: string; rank: number; gap: number; reasons: RankingReason[] }
+export interface ModelRanking {
+  method: "ml"; score: number; baseline: number; gated: boolean;
+  factors: { feature: string; text: string; impact: number }[];
+  vs_next: RankingComparison | null; vs_previous: RankingComparison | null;
+  confidence: "clear" | "moderate" | "close" | null;
+}
+export interface RankingModelInfo {
+  version: string; model: string; trained_at: string; label_source: string; scenarios: number;
+  metrics: { rules_only: { ndcg_at_3: number; top1_agreement: number }; ml_ranker: { ndcg_at_3: number; top1_agreement: number } };
 }
 export interface ScreeningResponse {
   formulary: { version: string; status: string; content_hash: string }; disclaimer: string;
@@ -31,6 +46,7 @@ export interface ScreeningResponse {
     conditions: Record<string, "yes" | "no" | "unknown">;
   };
   results: ScreeningResult[];
+  ranking_model?: RankingModelInfo | null;
   summary: Record<"ok" | "caution" | "blocked" | "unrecognised", number>;
   guidance: { advice: string[]; red_flags: string[]; not_recommended: string[] } | null;
 }
@@ -84,30 +100,127 @@ function CheckChips({ result }: { result: ScreeningResult }) {
   );
 }
 
-/** The explainable part: every check that ran, with the reason, grouped by check. */
-function WhyPanel({ result }: { result: ScreeningResult }) {
+const SEVERITY_ICON = { ok: "✓", info: "i", warning: "!", block: "✕" } as const;
+const CONFIDENCE = {
+  clear: { label: "Clear preference", style: "bg-emerald-100 text-emerald-800" },
+  moderate: { label: "Moderate preference", style: "bg-sky-100 text-sky-800" },
+  close: { label: "Close call: decide clinically", style: "bg-amber-100 text-amber-900" },
+} as const;
+
+function Comparison({ label, comparison }: { label: "Above" | "Below"; comparison: RankingComparison }) {
   return (
-    <div className="mt-3 space-y-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 text-[11px]" data-testid={`why-${result.medicine ?? result.input}`}>
-      {result.candidate && (
-        <p className="text-slate-700"><strong>Why it is listed:</strong> {result.candidate.purpose} ({PRIORITY[result.candidate.priority]}). <em>When:</em> {result.candidate.when}.</p>
+    <p className="text-slate-700">
+      <strong>{label} {comparison.name} (#{comparison.rank}):</strong>{" "}
+      {comparison.reasons.length
+        ? comparison.reasons.map((reason) => reason.text).join("; ")
+        : "practically the same score; choose on clinical grounds"}.
+    </p>
+  );
+}
+
+/** Why the ranking model put this medicine here: TreeSHAP contribution of each feature to its score. */
+function RankingExplanation({ ranking, model }: { ranking: ModelRanking; model?: RankingModelInfo | null }) {
+  const largest = Math.max(...ranking.factors.map((f) => Math.abs(f.impact)), 0.01);
+  return (
+    <div className="rounded-lg border border-violet-200 bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-bold text-slate-800">Why this rank <span className="font-normal text-slate-500">(ranking model)</span></p>
+        <span className="flex items-center gap-1.5">
+          {ranking.confidence && <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${CONFIDENCE[ranking.confidence].style}`}>{CONFIDENCE[ranking.confidence].label}</span>}
+          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800">Score {ranking.score.toFixed(2)}</span>
+        </span>
+      </div>
+
+      {ranking.gated && (
+        <p className="mt-1.5 rounded bg-rose-50 px-2 py-1 font-semibold text-rose-800">
+          Placed last by the safety rules, whatever its model score.
+        </p>
       )}
-      {(Object.keys(CHECK_LABELS) as CheckName[]).map((check) => {
-        const items = result.findings.filter((f) => f.check === check);
-        if (!items.length) return null;
-        return (
-          <div key={check}>
-            <p className="font-bold text-slate-800">{CHECK_LABELS[check]}</p>
-            <ul className="ml-3 list-disc space-y-0.5">
-              {items.map((f, i) => (
-                <li key={i} className={f.severity === "block" ? "text-rose-800" : f.severity === "warning" ? "text-amber-900" : "text-slate-600"}>
-                  {f.message}
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-      {result.products && <p className="text-slate-500"><strong>Products:</strong> {result.products}</p>}
+
+      <ul className="mt-2 space-y-1" aria-label="What raised or lowered the score">
+        {ranking.factors.map((factor) => {
+          const up = factor.impact > 0;
+          return (
+            <li key={factor.feature} className="grid grid-cols-[1rem_1fr_5rem_2.5rem] items-center gap-1.5">
+              <span className={`text-center font-black ${up ? "text-emerald-600" : "text-rose-600"}`} aria-hidden="true">{up ? "↑" : "↓"}</span>
+              <span className="text-slate-700">{factor.text}</span>
+              <span className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+                <span className={`block h-full rounded-full ${up ? "bg-emerald-500" : "bg-rose-500"}`} style={{ width: `${Math.max(6, (Math.abs(factor.impact) / largest) * 100)}%` }} />
+              </span>
+              <span className={`text-right font-mono text-[10px] font-bold ${up ? "text-emerald-700" : "text-rose-700"}`}>{up ? "+" : ""}{factor.impact.toFixed(2)}</span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {(ranking.vs_previous || ranking.vs_next) && (
+        <div className="mt-2 space-y-0.5 border-t border-slate-100 pt-2">
+          {ranking.vs_previous && <Comparison label="Below" comparison={ranking.vs_previous} />}
+          {ranking.vs_next && <Comparison label="Above" comparison={ranking.vs_next} />}
+        </div>
+      )}
+
+      <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+        Model reasoning, not medical evidence: each number is how much that factor raised or lowered this medicine&apos;s score
+        (TreeSHAP, starting from {ranking.baseline.toFixed(2)}).
+        {model && ` ${model.model}, ${model.version}.`}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The explainable part, in one place: a short summary, why the ranking model put it here (with each
+ * factor's contribution), every safety rule that ran, and the evidence the rules come from.
+ */
+function WhyPanel({ result, formularyVersion, model }: {
+  result: ScreeningResult; formularyVersion?: string; model?: RankingModelInfo | null;
+}) {
+  const checks = (Object.keys(CHECK_LABELS) as CheckName[])
+    .map((check) => ({ check, items: result.findings.filter((f) => f.check === check) }))
+    .filter(({ items }) => items.length);
+  return (
+    <div className="mt-3 space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 text-[11px]" data-testid={`why-${result.medicine ?? result.input}`}>
+      {result.ranking &&<RankingExplanation ranking={result.ranking} model={model} />}
+
+      {result.candidate && (
+        <div>
+          <p className="font-bold text-slate-800">Why it is a candidate</p>
+          <p className="text-slate-600">
+            {result.candidate.purpose} · {PRIORITY[result.candidate.priority]} · <em>When:</em> {result.candidate.when}.
+            {!result.ranking && " Medicines without problems are listed first, then by guideline priority."}
+          </p>
+        </div>
+      )}
+
+      <div>
+        <p className="font-bold text-slate-800">Safety rules checked</p>
+        <ul className="mt-0.5 space-y-0.5">
+          {checks.map(({ check, items }) => items.map((f, i) => (
+            <li key={`${check}-${i}`} className={`flex gap-1.5 ${f.severity === "block" ? "text-rose-800" : f.severity === "warning" ? "text-amber-900" : "text-slate-600"}`}>
+              <span className="w-3 shrink-0 text-center font-bold">{SEVERITY_ICON[f.severity]}</span>
+              <span><strong>{CHECK_LABELS[check]}:</strong> {f.message}</span>
+            </li>
+          )))}
+        </ul>
+      </div>
+
+      <div>
+        <p className="font-bold text-slate-800">Evidence</p>
+        {result.sources?.length ? (
+          <ul className="space-y-0.5">
+            {result.sources.map((source) => (
+              <li key={source.url || source.title} className="flex flex-wrap items-center gap-1.5 text-slate-600">
+                {source.url ? <a href={source.url} target="_blank" rel="noreferrer" className="font-semibold text-indigo-700 hover:underline">{source.title}</a> : <span>{source.title}</span>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-slate-500">No source recorded for this medicine.</p>}
+        <p className="mt-1 text-[10px] text-slate-500">
+          Rules from the MediTrack formulary{formularyVersion ? ` (${formularyVersion})` : ""}.
+          {result.products && ` Products: ${result.products}.`}
+        </p>
+      </div>
     </div>
   );
 }
@@ -201,7 +314,7 @@ export function SmartMedicineRanker({ consultationId, padMedicineNames, disabled
           ) : result.needs_weight ? (
             <p className="font-semibold text-amber-800"><Scale className="mr-1 inline h-3.5 w-3.5" />Dose depends on weight. Enter the weight above to calculate it.</p>
           ) : (
-            <p className="text-slate-500">No calculated dose (see Why?).</p>
+            <p className="text-slate-500">No calculated dose (see AI Explanation).</p>
           )}
         </div>
 
@@ -217,11 +330,15 @@ export function SmartMedicineRanker({ consultationId, padMedicineNames, disabled
           </ul>
         )}
 
-        <button type="button" className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700 hover:underline"
+        {/* Explainable AI: why the ranking model put this medicine here, plus the safety rules and evidence. */}
+        <button type="button" title="See why the ranking model placed this medicine here"
+          className={`mt-2 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+            openWhy === key ? "border-violet-300 bg-violet-100 text-violet-800" : "border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100"
+          }`}
           aria-expanded={openWhy === key} onClick={() => setOpenWhy(openWhy === key ? null : key)}>
-          <HelpCircle className="h-3.5 w-3.5" /> Why? {openWhy === key ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+          <BrainCircuit className="h-3.5 w-3.5" /> AI Explanation {openWhy === key ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
         </button>
-        {openWhy === key && <WhyPanel result={result} />}
+        {openWhy === key && <WhyPanel result={result} formularyVersion={data?.formulary.version} model={data?.ranking_model} />}
 
         <div className="mt-3 border-t border-slate-100 pt-3">
           {added ? (
@@ -285,12 +402,9 @@ export function SmartMedicineRanker({ consultationId, padMedicineNames, disabled
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-sm"><Sparkles className="h-4 w-4" /></span>
             <h3 className="text-sm font-black tracking-tight text-slate-900">Safety-screened medicine ranking</h3>
-            {data && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900" title={data.disclaimer}>
-              Formulary {data.formulary.status === "pending_advisor_review" ? "draft · pending advisor review" : data.formulary.status}
-            </span>}
           </div>
           <p className="text-[11px] text-slate-500">
-            Candidates for <strong className="text-purple-900">{data?.diagnosis.label ?? "the confirmed diagnosis"}</strong>, each checked for allergy, age &amp; dose, diagnosis exclusions, medical conditions, interactions and duplicates. Usable medicines are listed first by guideline priority.
+            Candidates for <strong className="text-purple-900">{data?.diagnosis.label ?? "the confirmed diagnosis"}</strong>, each checked for allergy, age &amp; dose, diagnosis exclusions, medical conditions, interactions and duplicates. {data?.ranking_model ? "Blocked medicines go last; the rest are ranked by the ranking model. Open AI Explanation on a medicine to see why." : "Usable medicines are listed first by guideline priority."}
           </p>
         </div>
         <button type="button" onClick={() => setRefresh((v) => v + 1)} disabled={loading}

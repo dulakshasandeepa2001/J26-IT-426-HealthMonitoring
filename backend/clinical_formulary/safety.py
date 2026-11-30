@@ -326,11 +326,18 @@ def screen_medicine(medicine, facts, *, condition_code=None, others=(), candidat
         'pad_entry': pad_entry(med, dose),
         'overridable': status == 'blocked' and not allergy_block,
         'checks': checks, 'findings': findings,
+        # Evidence behind the rules, shown in "AI Explanation". Unverified sources are flagged, not hidden.
+        'sources': [{'title': s.get('title', ''), 'url': s.get('url', ''), 'verified': bool(s.get('verified'))}
+                    for s in (med.get('sources') or [])] if med else [],
     }
 
 
-def screen_condition(condition_code, facts, *, selected=()):
-    """Screen every candidate for a condition and order them: usable first, then by priority."""
+def screen_condition(condition_code, facts, *, selected=(), findings=None):
+    """Screen every candidate for a condition and order them.
+
+    With the trained ranking model (ranking.py): blocked last, the rest by the model score, each with
+    its explanation. Without it: usable first, then by guideline priority. ``findings`` are the symptoms
+    heard in the consultation (voice_scope codes), or None if there is no transcript."""
     condition = load_formulary()['conditions'][condition_code]
     results = []
     for index, candidate in enumerate(condition['candidates']):
@@ -343,4 +350,5 @@ def screen_condition(condition_code, facts, *, selected=()):
     for rank, result in enumerate(results, start=1):
         result['rank'] = rank
         del result['order']
-    return results
+    from .ranking import rank_results
+    return rank_results(condition_code, results, facts, findings)

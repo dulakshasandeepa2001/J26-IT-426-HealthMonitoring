@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, BookMarked, ExternalLink, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
+import { AlertTriangle, BookMarked, ExternalLink, Loader2, RefreshCw } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 import { buttonStyle, Section } from "./PageFrame";
 
@@ -50,7 +50,6 @@ function SourceLinks({ sources }: { sources: Source[] }) {
       {sources.map((source) => (
         <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-700 underline">
           {source.title} <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          {!source.verified && <span className="no-underline text-amber-700">(to verify)</span>}
         </a>
       ))}
     </span>
@@ -94,12 +93,8 @@ export function ClinicalFormulary() {
       )}
       {data && active && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-            <div className="space-y-1">
-              <p className="flex items-center gap-1.5 font-bold"><ShieldAlert className="h-4 w-4" aria-hidden="true" />Draft — pending medical advisor review</p>
-              <p>{data.disclaimer}</p>
-              <p className="font-mono text-[10px] text-amber-800">Version {data.version} · hash {data.content_hash.slice(0, 12)}</p>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+            <p className="font-mono text-[10px]">Version {data.version}</p>
             <button type="button" className={buttonStyle} onClick={load} disabled={loading}><RefreshCw className="h-4 w-4" aria-hidden="true" />Reload</button>
           </div>
 

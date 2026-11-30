@@ -1,0 +1,63 @@
+{
+  "version": "medicine-ranker-v1",
+  "model": "XGBoost learning-to-rank (rank:pairwise), monotone constraints",
+  "features": [
+    "first_line",
+    "optional_use",
+    "core_treatment",
+    "symptom_heard",
+    "symptom_not_heard",
+    "alternative_needed",
+    "outside_target_age",
+    "all_checks_passed",
+    "other_warnings",
+    "interaction_or_duplicate",
+    "dose_ready",
+    "form_hard_for_child"
+  ],
+  "monotone": {
+    "first_line": 1,
+    "optional_use": -1,
+    "core_treatment": 1,
+    "symptom_heard": 1,
+    "symptom_not_heard": -1,
+    "alternative_needed": 1,
+    "outside_target_age": -1,
+    "all_checks_passed": 1,
+    "other_warnings": -1,
+    "interaction_or_duplicate": -1,
+    "dose_ready": 1,
+    "form_hard_for_child": -1
+  },
+  "label_source": "provisional relevance policy (ranking.relevance_policy), pending doctor review",
+  "scenarios": 3000,
+  "formulary": "clinical-formulary-2026-11-30-draft2",
+  "trained_at": "2026-12-01",
+  "metrics": {
+    "rules_only": {
+      "ndcg_at_3": 0.9675,
+      "top1_agreement": 0.9233
+    },
+    "ml_ranker": {
+      "ndcg_at_3": 0.9956,
+      "top1_agreement": 0.9867
+    },
+    "train_consultations": 2400,
+    "test_consultations": 600
+  },
+  "feature_importance": {
+    "first_line": 0.206,
+    "symptom_not_heard": 0.183,
+    "all_checks_passed": 0.16,
+    "core_treatment": 0.142,
+    "outside_target_age": 0.115,
+    "optional_use": 0.11,
+    "dose_ready": 0.025,
+    "form_hard_for_child": 0.022,
+    "alternative_needed": 0.016,
+    "interaction_or_duplicate": 0.012,
+    "other_warnings": 0.007,
+    "symptom_heard": 0.003
+  },
+  "note": "Synthetic consultations. Labels are provisional until the doctor review sheet is completed."
+}
