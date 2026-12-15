@@ -48,7 +48,8 @@ function errorMessage(data: unknown): string {
 export async function apiRequest(endpoint: string, options: RequestInit = {}, csrfMode: "fresh" | "reuse" = "fresh") {
   const path = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const headers = new Headers(options.headers);
-  headers.set("Content-Type", "application/json");
+  // File uploads (lab reports) send FormData: the browser must set the multipart boundary.
+  if (!(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
   const method = (options.method || "GET").toUpperCase();
   const protectedMutation = path === "/login/" || path === "/logout/" || path.startsWith("/api/prescription/")
     || path.startsWith("/approve-doctor/") || path.startsWith("/reject-doctor/");

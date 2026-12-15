@@ -3,6 +3,8 @@ URL configuration for medicare_project project.
 """
 from django.contrib import admin
 from django.urls import path, include
+from django.conf import settings
+from django.conf.urls.static import static
 from accounts.views import (
     create_user, get_users, get_doctor, login_user, current_session, logout_user,
     get_pending_doctors, approve_doctor, reject_doctor,
@@ -40,7 +42,7 @@ urlpatterns = [
     path("pending-doctors/", get_pending_doctors),
     path("approve-doctor/<int:pk>/", approve_doctor),
     path("reject-doctor/<int:pk>/", reject_doctor),
-    
+
     # Mobile Auth Endpoints
     path("mobile/auth/login/", mobile_login),
     path("mobile/auth/me/", mobile_me),
@@ -85,5 +87,10 @@ urlpatterns = [
     path("api/prescription/", include("prescription_review.urls")),
     path("api/prescription/", include("prescription_drafts.urls")),
     path("api/prescription/", include("clinical_formulary.urls")),
+
+    # Lab Reports & Disease Intelligence (Component 4)
+    path("api/", include('labreports.urls')),
 ]
 
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

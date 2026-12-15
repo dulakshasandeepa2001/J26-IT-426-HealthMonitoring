@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'prescription_review',
     'medicine_knowledge',
     'prescription_drafts',
+    'labreports',  # Lab reports & disease intelligence (Component 4)
 ]
 
 # Custom User Model
@@ -152,6 +153,11 @@ USE_TZ = True
 # STATIC FILES
 # -----------------------------------------
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Uploaded lab report files (labreports app)
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # -----------------------------------------
 # DEFAULT AUTO FIELD
