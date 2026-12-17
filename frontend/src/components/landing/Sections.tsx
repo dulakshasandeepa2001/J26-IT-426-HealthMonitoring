@@ -1,4 +1,9 @@
+import Image from "next/image";
 import Link from "next/link";
+import checkupImage from "../../../public/images/doctor-checkup.jpg";
+import blisterImage from "../../../public/images/medicines-blister.jpg";
+import pharmacistImage from "../../../public/images/pharmacist.jpg";
+import pillsImage from "../../../public/images/medicines-pills.jpg";
 import {
   Activity, ArrowRight, BadgeCheck, Ban, BookOpenCheck, ClipboardCheck, FileCheck2, FlaskConical, HeartHandshake,
   HelpCircle, History, Layers, LockKeyhole, Mic, Network, PenLine, Radar, ShieldCheck, Stethoscope, User, UserCog, Users,
@@ -285,24 +290,81 @@ export function Trust() {
   );
 }
 
+/* ─── Three scenes (cinematic film strip) ─────────────────────────────────── */
+export function Scenes() {
+  const scenes = [
+    {
+      image: checkupImage, position: "object-[30%_center]", label: "Scene 01", title: "The consultation",
+      text: "The doctor examines and talks with the patient. Symptoms, allergies and current medicines are picked up from the conversation.",
+    },
+    {
+      image: blisterImage, position: "object-center", label: "Scene 02", title: "The medicine shelf",
+      text: "Every candidate medicine is screened for allergy, age and dose, conditions, interactions and duplicates.",
+    },
+    {
+      image: pharmacistImage, position: "object-[50%_35%]", label: "Scene 03", title: "The final check",
+      text: "The doctor reads the reasons, adjusts if needed and approves. The patient downloads the signed prescription.",
+    },
+  ];
+  return (
+    <section data-theme-native className="cine-grain relative overflow-hidden bg-slate-950 py-20 text-white sm:py-28">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="absolute left-1/4 top-0 h-[420px] w-[420px] rounded-full bg-blue-600/15 blur-[140px]" />
+        <div className="absolute -right-20 bottom-0 h-[380px] w-[380px] rounded-full bg-indigo-600/15 blur-[140px]" />
+      </div>
+      <div className={`relative z-10 ${container}`}>
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <SectionHeading eyebrow="In three scenes" title="From the bedside to the medicine shelf" onBrand>
+            The same visit, seen the way a doctor lives it: listen, screen, decide.
+          </SectionHeading>
+          <Link href="/register" className="group inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/[0.06] px-5 py-2.5 text-sm font-semibold backdrop-blur transition hover:bg-white/15">
+            Start with an account <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </div>
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
+          {scenes.map(({ image, position, label, title, text }) => (
+            <figure key={title} className="group relative h-[440px] overflow-hidden rounded-[1.75rem] border border-white/10 bg-slate-900 shadow-2xl shadow-black/50">
+              <Image src={image} alt="" fill sizes="(min-width: 768px) 33vw, 100vw" placeholder="blur"
+                className={`object-cover ${position} transition duration-[1.6s] ease-out group-hover:scale-110`} />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-slate-950/10" />
+              {/* Letterbox bars */}
+              <div className="absolute inset-x-0 top-0 h-6 bg-black/50" />
+              <span className="absolute left-5 top-1.5 font-mono text-[10px] uppercase tracking-[0.3em] text-white/60">{label}</span>
+              <figcaption className="absolute inset-x-0 bottom-0 p-6">
+                <h3 className="text-xl font-semibold">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-300">{text}</p>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ─── CTA + footer ────────────────────────────────────────────────────────── */
 export function CallToAction() {
   return (
-    <section className="bg-white pb-20 sm:pb-24 dark:bg-slate-950">
+    <section className="bg-white py-20 sm:py-24 dark:bg-slate-950">
       <div className={container}>
-        <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-600 via-indigo-600 to-indigo-800 px-6 py-14 text-center text-white shadow-2xl shadow-blue-600/25 sm:px-16 sm:py-16 dark:shadow-black/40">
-          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-            <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-sky-300/30 blur-[100px]" />
-            <div className="absolute -bottom-24 -right-10 h-80 w-80 rounded-full bg-indigo-400/30 blur-[110px]" />
+        <div data-theme-native className="cine-grain relative isolate overflow-hidden rounded-[2rem] px-6 py-16 text-center text-white shadow-2xl shadow-blue-950/30 sm:px-16 sm:py-20">
+          <div className="absolute inset-0 -z-10" aria-hidden="true">
+            <Image src={pillsImage} alt="" fill sizes="(min-width: 1280px) 1216px, 100vw" placeholder="blur" className="object-cover object-center" />
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-950/90 via-slate-950/85 to-indigo-950/90" />
+            <div className="absolute -left-20 -top-20 h-72 w-72 rounded-full bg-sky-400/25 blur-[110px]" />
+            <div className="absolute -bottom-24 -right-10 h-80 w-80 rounded-full bg-indigo-500/30 blur-[110px]" />
           </div>
-          <div className="relative">
-            <h2 className="text-[1.75rem] font-bold tracking-tight sm:text-4xl">See the whole flow in action</h2>
-            <p className="mx-auto mt-4 max-w-xl text-blue-100">Sign in with your doctor, patient, laboratory or medical officer account, or create one to get started.</p>
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link href="/login" className="group inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-blue-700 shadow-lg transition hover:bg-blue-50">
+          <div className="relative z-10">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky-300">Ready when you are</p>
+            <h2 className="mx-auto mt-4 max-w-2xl text-[1.9rem] font-bold leading-tight tracking-tight sm:text-5xl">
+              Hundreds of medicines. <span className="cine-shine">One safe choice</span> for this patient.
+            </h2>
+            <p className="mx-auto mt-5 max-w-xl text-blue-100/85">Sign in with your doctor, patient, laboratory or medical officer account, or create one in a minute.</p>
+            <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link href="/login" className="group inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-blue-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-blue-50">
                 Sign in <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
-              <Link href="/register" className="inline-flex items-center justify-center rounded-full border border-white/30 bg-white/10 px-7 py-3.5 text-sm font-semibold transition hover:bg-white/20">
+              <Link href="/register" className="inline-flex items-center justify-center rounded-full border border-white/30 bg-white/10 px-7 py-3.5 text-sm font-semibold backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/20">
                 Create an account
               </Link>
             </div>
@@ -314,28 +376,115 @@ export function CallToAction() {
 }
 
 export function LandingFooter() {
+  const columns = [
+    {
+      title: "Platform",
+      links: [
+        { href: "#platform", label: "Capabilities" },
+        { href: "#workflow", label: "How it works" },
+        { href: "#safety", label: "Safety checks" },
+        { href: "#roles", label: "Who it's for" },
+        { href: "#trust", label: "Trust & privacy" },
+      ],
+    },
+    {
+      title: "Portals",
+      links: [
+        { href: "/login", label: "Doctor portal" },
+        { href: "/login", label: "Patient portal" },
+        { href: "/login", label: "Laboratory portal" },
+        { href: "/login", label: "Medical officer portal" },
+        { href: "/register", label: "Create an account" },
+      ],
+    },
+  ];
+  const conditions = ["Influenza", "Chickenpox", "Measles", "Mumps", "Viral conjunctivitis", "Viral gastroenteritis"];
+  const promises = [
+    { icon: Stethoscope, text: "Every prescription approved by a doctor" },
+    { icon: ShieldCheck, text: "Six safety checks on every medicine" },
+    { icon: BadgeCheck, text: "Doctors verified against SLMC registration" },
+  ];
   return (
-    <footer className="border-t border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950">
-      <div className={`${container} flex flex-col gap-8 py-12 md:flex-row md:items-center md:justify-between`}>
-        <div className="flex items-center gap-2.5">
-          <BrandMark className="h-8 w-8" />
-          <div>
-            <p className="font-semibold text-slate-950 dark:text-white">MediTrack</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">AI clinical intelligence for safer care</p>
+    <footer data-theme-native className="relative overflow-hidden bg-slate-950 text-slate-300">
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-blue-700/20 blur-[150px]" />
+        <div className="absolute -bottom-40 right-0 h-[420px] w-[420px] rounded-full bg-indigo-700/20 blur-[150px]" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/40 to-transparent" />
+      </div>
+
+      <div className={`relative ${container}`}>
+        {/* Statement row */}
+        <div className="flex flex-col gap-6 border-b border-white/10 py-14 lg:flex-row lg:items-center lg:justify-between">
+          <p className="max-w-2xl text-2xl font-semibold leading-snug tracking-tight text-white sm:text-3xl">
+            Safer prescriptions start with a conversation.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link href="/register" className="group inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500">
+              Get started <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+            <Link href="/login" className="inline-flex items-center justify-center rounded-full border border-white/15 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10">
+              Sign in
+            </Link>
           </div>
         </div>
-        <nav className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-400" aria-label="Footer">
-          <a href="#platform" className="hover:text-blue-600 dark:hover:text-white">Platform</a>
-          <a href="#safety" className="hover:text-blue-600 dark:hover:text-white">Safety</a>
-          <a href="#trust" className="hover:text-blue-600 dark:hover:text-white">Trust</a>
-          <Link href="/login" className="hover:text-blue-600 dark:hover:text-white">Sign in</Link>
-          <Link href="/register" className="hover:text-blue-600 dark:hover:text-white">Create account</Link>
-        </nav>
-      </div>
-      <div className="border-t border-slate-100 dark:border-white/5">
-        <p className={`${container} py-5 text-xs text-slate-500 dark:text-slate-500`}>
-          © {new Date().getFullYear()} MediTrack. Clinical decision support: every prescription is reviewed and approved by a doctor.
-        </p>
+
+        {/* Link columns */}
+        <div className="grid gap-12 py-14 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <Link href="/" className="flex items-center gap-2.5" aria-label="MediTrack home">
+              <BrandMark className="h-10 w-10" />
+              <span>
+                <span className="block text-lg font-bold tracking-tight text-white">MediTrack</span>
+                <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Clinical intelligence</span>
+              </span>
+            </Link>
+            <p className="mt-5 max-w-sm text-sm leading-relaxed text-slate-400">
+              AI clinical decision support that turns the consultation into a safety-checked, explainable prescription,
+              with the doctor in control at every step.
+            </p>
+            <ul className="mt-6 space-y-2.5">
+              {promises.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-center gap-2.5 text-sm text-slate-300">
+                  <Icon className="h-4 w-4 shrink-0 text-sky-400" />{text}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {columns.map((col) => (
+            <nav key={col.title} className="lg:col-span-2" aria-label={col.title}>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">{col.title}</p>
+              <ul className="mt-5 space-y-3">
+                {col.links.map((link) => (
+                  <li key={link.label}>
+                    <Link href={link.href} className="text-sm text-slate-400 transition hover:text-white">{link.label}</Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+
+          <div className="lg:col-span-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">Prescribing support for</p>
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {conditions.map((c) => (
+                <li key={c} className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300">{c}</li>
+              ))}
+            </ul>
+            <div className="mt-7 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold text-white"><HeartHandshake className="h-4 w-4 text-rose-300" /> For patients</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                Book with an available doctor, follow your queue, and download every prescription your doctor approves.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom bar */}
+        <div className="flex flex-col gap-3 border-t border-white/10 py-6 text-xs text-slate-500 md:flex-row md:items-center md:justify-between">
+          <p>© {new Date().getFullYear()} MediTrack. Clinical decision support: every prescription is reviewed and approved by a doctor.</p>
+          <p>Not for emergencies. In an emergency, call 1990 (Suwa Seriya ambulance).</p>
+        </div>
       </div>
     </footer>
   );

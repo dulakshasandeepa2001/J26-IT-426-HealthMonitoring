@@ -139,3 +139,113 @@ html.dark body {
 .animate-pulse-glow {
   animation: pulseGlow 4s ease-in-out infinite;
 }
+
+/* ── Cinematic landing / auth visuals ─────────────────────────────────────── */
+/* Slow push-in on full-bleed photography. */
+@keyframes cineKenBurns {
+  0% { transform: scale(1.14) translate3d(1.5%, 1%, 0); }
+  100% { transform: scale(1.02) translate3d(0, 0, 0); }
+}
+.cine-kenburns {
+  animation: cineKenBurns 24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
+}
+
+/* Title-card reveal: rise out of a soft blur. */
+@keyframes cineReveal {
+  from { opacity: 0; transform: translate3d(0, 28px, 0); filter: blur(8px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+.cine-reveal { animation: cineReveal 1.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.cine-d1 { animation-delay: 0.12s; }
+.cine-d2 { animation-delay: 0.26s; }
+.cine-d3 { animation-delay: 0.42s; }
+.cine-d4 { animation-delay: 0.6s; }
+.cine-d5 { animation-delay: 0.8s; }
+.cine-d6 { animation-delay: 1s; }
+
+@keyframes cineFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
+}
+.cine-float { animation: cineFloat 7s ease-in-out infinite; }
+.cine-float-slow { animation: cineFloat 9s ease-in-out 1.5s infinite; }
+
+/* Film grain over dark scenes. */
+@keyframes cineGrain {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-3%, 2%); }
+  40% { transform: translate(2%, -3%); }
+  60% { transform: translate(-2%, -1%); }
+  80% { transform: translate(3%, 3%); }
+}
+.cine-grain { position: relative; }
+.cine-grain::after {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: cineGrain 9s steps(8) infinite;
+}
+
+.cine-vignette { background: radial-gradient(ellipse at 60% 45%, transparent 35%, rgba(2, 6, 23, 0.85) 100%); }
+
+/* Thin light sweep across headline text. */
+@keyframes cineShine {
+  0% { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
+.cine-shine {
+  background-image: linear-gradient(110deg, #7dd3fc 0%, #bfdbfe 30%, #ffffff 48%, #a5b4fc 68%, #60a5fa 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: cineShine 9s linear infinite;
+}
+
+@keyframes cineScrollCue {
+  0% { transform: translateY(0); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(14px); opacity: 0; }
+}
+.cine-scroll-cue { animation: cineScrollCue 2s ease-in-out infinite; }
+
+@keyframes cineMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.cine-marquee { animation: cineMarquee 40s linear infinite; }
+
+/* Light sweep across a primary button on hover. */
+.btn-shine { position: relative; overflow: hidden; isolation: isolate; }
+.btn-shine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.btn-shine:hover::before { transform: translateX(120%); }
+
+@keyframes cineShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.cine-shake { animation: cineShake 0.45s ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cine-kenburns, .cine-reveal, .cine-float, .cine-float-slow, .cine-grain::after,
+  .cine-shine, .cine-scroll-cue, .cine-marquee, .cine-shake {
+    animation: none !important;
+  }
+  .cine-reveal { opacity: 1; filter: none; transform: none; }
+}

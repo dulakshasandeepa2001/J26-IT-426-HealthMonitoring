@@ -1,41 +1,75 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiRequest } from "@/lib/api";
-import { 
-  Lock, 
-  User, 
-  Mail, 
-  Phone, 
-  Calendar, 
-  Landmark, 
-  AlertCircle, 
-  ArrowLeft, 
-  GraduationCap, 
-  Plus, 
-  ShieldCheck, 
-  ArrowRight,
-  Stethoscope,
-  Building2,
-  FlaskConical,
-  MapPin,
-  ShieldAlert,
-  CheckCircle2,
-  ExternalLink,
-  Loader2
+import {
+  AlertCircle, ArrowLeft, ArrowRight, Building2, Calendar, Check, CheckCircle2, ExternalLink, Eye, EyeOff,
+  FlaskConical, GraduationCap, HeartPulse, Landmark, Loader2, Lock, LogIn, Mail, MapPin, Phone, Pill, Radar,
+  ShieldCheck, Stethoscope, User, UserPlus, type LucideIcon,
 } from "lucide-react";
-import Navbar from "@/components/Navbar";
+import { BrandMark } from "@/components/landing/BrandMark";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { AuthScene, AuthSceneBanner } from "@/components/landing/AuthScene";
+import registerImage from "../../../public/images/pharmacist.jpg";
+
+type Role = "patient" | "doctor" | "lab" | "medical_officer";
+
+const ROLE_OPTIONS: { value: Role; label: string; hint: string; icon: LucideIcon }[] = [
+  { value: "patient", label: "Patient", hint: "Book visits, get prescriptions", icon: HeartPulse },
+  { value: "doctor", label: "Doctor", hint: "SLMC verified prescribing", icon: Stethoscope },
+  { value: "lab", label: "Laboratory", hint: "Upload and share results", icon: FlaskConical },
+  { value: "medical_officer", label: "Medical officer", hint: "MOH / PHI area insights", icon: Radar },
+];
+
+const AREAS = [
+  "Colombo North", "Colombo South", "Colombo East", "Gampaha", "Negombo", "Kalutara", "Kandy", "Matale",
+  "Galle", "Matara", "Kurunegala", "Jaffna", "Ratnapura", "Kegalle", "Anuradhapura", "Badulla",
+];
+
+const inputClass = "w-full rounded-2xl border border-slate-200 bg-white py-3.5 pl-[3.4rem] pr-4 text-sm font-medium text-slate-900 placeholder-slate-400 shadow-sm transition hover:border-slate-300 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15 dark:border-white/10 dark:bg-slate-950/40 dark:text-white dark:placeholder-slate-500 dark:[color-scheme:dark] dark:hover:border-white/20 dark:focus:border-blue-400 dark:focus:ring-blue-400/20";
+const plainInputClass = "w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-sm font-medium text-slate-900 placeholder-slate-400 shadow-sm transition hover:border-slate-300 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15 dark:border-white/10 dark:bg-slate-950/40 dark:text-white dark:placeholder-slate-500 dark:[color-scheme:dark] dark:focus:border-blue-400 dark:focus:ring-blue-400/20";
+const labelClass = "text-xs font-semibold text-slate-700 dark:text-slate-300";
+
+/** Labelled input with the icon in a tinted tile that lights up on focus (same style as sign in). */
+function Field({ id, label, icon: Icon, required, children }: {
+  id?: string; label: string; icon: LucideIcon; required?: boolean; children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className={labelClass}>{label}{required && <span className="text-rose-500"> *</span>}</label>
+      <div className="group relative">
+        <span className="pointer-events-none absolute left-1.5 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition group-focus-within:bg-blue-50 group-focus-within:text-blue-600 dark:bg-white/5 dark:group-focus-within:bg-blue-500/15 dark:group-focus-within:text-blue-300">
+          <Icon className="h-4 w-4" />
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function StepHeading({ step, title, hint }: { step: number; title: string; hint?: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-bold text-white shadow-md shadow-blue-600/25">{step}</span>
+      <div>
+        <p className="text-sm font-semibold text-slate-900 dark:text-white">{title}</p>
+        {hint && <p className="text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>}
+      </div>
+    </div>
+  );
+}
 
 export default function Register() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [phone, setPhone] = useState("");
   const [birthday, setBirthday] = useState("");
-  const [role, setRole] = useState("patient");
+  const [role, setRole] = useState<Role>("patient");
   const [gender, setGender] = useState<"" | "female" | "male">("");
   const [nicNumber, setNicNumber] = useState("");
   const [degrees, setDegrees] = useState("");
@@ -173,25 +207,16 @@ export default function Register() {
 
       if (role === "doctor") {
         setSuccess(res.message || "SLMC Verified! Doctor account created successfully! Redirecting to login...");
-        setTimeout(() => {
-          router.push("/login");
-        }, 2000);
       } else if (role === "lab") {
         setSuccess("Laboratory registered successfully! Redirecting to login...");
-        setTimeout(() => {
-          router.push("/login");
-        }, 2000);
       } else if (role === "medical_officer") {
         setSuccess("Medical Officer / PHI registered successfully! Redirecting to login...");
-        setTimeout(() => {
-          router.push("/login");
-        }, 2000);
       } else {
         setSuccess("Account created successfully! Redirecting to login...");
-        setTimeout(() => {
-          router.push("/login");
-        }, 2000);
       }
+      setTimeout(() => {
+        router.push("/login");
+      }, 2000);
     } catch (err: unknown) {
       if (err instanceof Error) {
         setError(err.message || "Failed to create account. Please check user details.");
@@ -203,520 +228,304 @@ export default function Register() {
     }
   };
 
+  const extraStepTitle = role === "doctor" ? "Professional details" : role === "lab" ? "Laboratory details" : "Officer details";
+
   return (
-    <div data-legacy-dark className="min-h-screen bg-gradient-to-b from-blue-50/70 via-slate-50 to-white text-slate-900 flex flex-col font-sans selection:bg-blue-600 selection:text-white">
-      {/* Navbar */}
-      <Navbar />
-
-      {/* Main Container */}
-      <div className="flex-1 flex flex-col justify-center items-center px-4 py-16 relative overflow-hidden">
-        
-        {/* Glowing Blobs */}
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-200/40 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-200/30 rounded-full blur-[140px] pointer-events-none" />
-
-        {/* Back Link */}
-        <div className="mb-6 w-full max-w-xl">
-          <Link
-            href="/"
-            className="text-xs font-semibold text-slate-500 hover:text-blue-600 flex items-center gap-1.5 transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Homepage</span>
-          </Link>
+    <div data-theme-native className="flex min-h-screen bg-white font-sans text-slate-900 selection:bg-blue-600 selection:text-white dark:bg-slate-950 dark:text-slate-100">
+      {/* ── Form side ── */}
+      <div className="relative flex w-full flex-col lg:w-1/2">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute -left-32 top-10 h-80 w-80 rounded-full bg-blue-200/40 blur-[120px] dark:bg-blue-600/20" />
+          <div className="absolute bottom-40 right-0 h-72 w-72 rounded-full bg-indigo-200/40 blur-[120px] dark:bg-indigo-600/20" />
         </div>
 
-        {/* Card */}
-        <div className="w-full max-w-xl bg-white border border-slate-200/80 rounded-3xl p-8 sm:p-10 shadow-2xl shadow-blue-600/10 relative z-10">
-          
-          {/* Header */}
-          <div className="text-center mb-8">
-            <div className="inline-flex h-14 w-14 rounded-2xl bg-blue-600 text-white items-center justify-center shadow-lg shadow-blue-600/30 mb-4">
-              <Plus className="w-8 h-8 stroke-[3]" />
-            </div>
-            
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-              Create Account
-            </h1>
-            <p className="text-xs text-slate-500 font-medium mt-1">
-              Register your profile on the MediTrack Clinical Network
-            </p>
-          </div>
+        <header className="relative flex items-center justify-between px-5 py-5 sm:px-10">
+          <Link href="/" className="flex items-center gap-2.5" aria-label="MediTrack home">
+            <BrandMark className="h-9 w-9" />
+            <span className="text-[17px] font-bold tracking-tight text-slate-900 dark:text-white">MediTrack</span>
+          </Link>
+          <ThemeToggle />
+        </header>
 
-          {/* Error Alert */}
-          {error && (
-            <div className="mb-6 p-4 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-medium text-rose-700 flex items-start gap-2.5 shadow-sm">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{error}</span>
-            </div>
-          )}
+        <main className="relative flex flex-1 justify-center px-5 pb-14 pt-2 sm:px-10">
+          <div className="cine-reveal w-full max-w-[560px]">
+            <AuthSceneBanner image={registerImage} position="object-[50%_30%]" caption="Join the network that checks every medicine." />
 
-          {/* Success Alert */}
-          {success && (
-            <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs font-medium text-emerald-700 flex items-start gap-2.5 shadow-sm">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              <span>{success}</span>
-            </div>
-          )}
+            <Link href="/" className="group inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-blue-600 dark:text-slate-400 dark:hover:text-white">
+              <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Back to home
+            </Link>
 
-          <form onSubmit={handleRegister} className="space-y-4">
-            
-            {/* Row 1: Username & Email */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700" htmlFor="username">
-                  Username
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="username"
-                    type="text"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g. johndoe"
-                    className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all font-medium"
-                  />
+            {/* Card */}
+            <div className="relative mt-5 rounded-[2rem] border border-slate-200/80 bg-white/85 p-6 shadow-2xl shadow-blue-950/10 backdrop-blur-xl sm:p-8 dark:border-white/10 dark:bg-slate-900/70 dark:shadow-black/40">
+              <div className="absolute inset-x-10 -top-px h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent" aria-hidden="true" />
+
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h1 className="text-[1.9rem] font-bold leading-tight tracking-tight text-slate-950 sm:text-[2.15rem] dark:text-white">Create your account</h1>
+                  <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">It takes about a minute. Pick your role to begin.</p>
                 </div>
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30" aria-hidden="true">
+                  <UserPlus className="h-5 w-5" />
+                </span>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700" htmlFor="email">
-                  Email Address
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="john@example.com"
-                    className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all font-medium"
-                  />
+              {error && (
+                <div key={error} role="alert" className="cine-shake mt-6 flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-700 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-200">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span>
                 </div>
-              </div>
-            </div>
+              )}
 
-            {/* Row 2: Password & Phone */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700" htmlFor="password">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all font-medium"
-                  />
+              {success && (
+                <div role="status" className="mt-6 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-200">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /><span>{success}</span>
                 </div>
-              </div>
+              )}
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700" htmlFor="phone">
-                  Phone Number
-                </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="phone"
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="0771234567"
-                    className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all font-medium"
-                  />
-                </div>
-              </div>
-            </div>
+              <form onSubmit={handleRegister} className="mt-7 space-y-7" noValidate>
+                {/* Step 1: role */}
+                <fieldset className="space-y-3.5">
+                  <legend className="sr-only">Account type</legend>
+                  <StepHeading step={1} title="I am joining as" />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {ROLE_OPTIONS.map(({ value, label, hint, icon: Icon }) => {
+                      const active = role === value;
+                      return (
+                        <label key={value}
+                          className={`relative flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition ${
+                            active
+                              ? "border-blue-500 bg-blue-50/80 shadow-md shadow-blue-600/10 ring-4 ring-blue-600/10 dark:border-blue-400/60 dark:bg-blue-500/10 dark:ring-blue-400/10"
+                              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+                          }`}>
+                          <input type="radio" name="role" value={value} checked={active} onChange={() => setRole(value)} className="sr-only" />
+                          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
+                            active ? "bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30" : "bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-300"}`}>
+                            <Icon className="h-4.5 w-4.5" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className={`block text-sm font-semibold ${active ? "text-blue-700 dark:text-blue-200" : "text-slate-800 dark:text-slate-100"}`}>{label}</span>
+                            <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{hint}</span>
+                          </span>
+                          {active && (
+                            <span className="absolute right-2.5 top-2.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-blue-600 text-white">
+                              <Check className="h-3 w-3" strokeWidth={3} />
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
 
-            {/* Row 3: Birthday & NIC */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700" htmlFor="birthday">
-                  Birthday
-                </label>
-                <div className="relative">
-                  <Calendar className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="birthday"
-                    type="date"
-                    value={birthday}
-                    onChange={(e) => setBirthday(e.target.value)}
-                    className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all font-medium"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700" htmlFor="nic">
-                  NIC Number
-                </label>
-                <div className="relative">
-                  <Landmark className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="nic"
-                    type="text"
-                    value={nicNumber}
-                    onChange={(e) => setNicNumber(e.target.value)}
-                    placeholder="199912345678"
-                    className="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all font-medium"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Row 4: Portal Role Selection */}
-            <div className="space-y-1.5 pt-1">
-              <label className="text-xs font-bold text-slate-700" htmlFor="role">
-                Select Portal Role
-              </label>
-              <select
-                id="role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-900 font-semibold focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 focus:outline-none transition-all"
-              >
-                <option value="patient">Patient Portal</option>
-                <option value="doctor">Doctor Portal (Instant SLMC Verification)</option>
-                <option value="lab">Laboratory Portal</option>
-                <option value="medical_officer">Medical Officer / PHI (Public Health Inspector)</option>
-              </select>
-            </div>
-
-            {/* Patient gender: used for pregnancy / breastfeeding medicine checks */}
-            {role === "patient" && (
-              <fieldset className="space-y-1.5">
-                <legend className="text-xs font-bold text-slate-700">Gender</legend>
-                <div className="grid grid-cols-2 gap-3">
-                  {(["female", "male"] as const).map((value) => (
-                    <label
-                      key={value}
-                      className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold transition-all ${
-                        gender === value
-                          ? "border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-600/20"
-                          : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-white"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="gender"
-                        value={value}
-                        checked={gender === value}
-                        onChange={() => setGender(value)}
-                        className="sr-only"
-                      />
-                      {value === "female" ? "Female" : "Male"}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-
-            {/* Medical Officer / PHI Specific Additional Fields */}
-            {role === "medical_officer" && (
-              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100 space-y-4 animate-in fade-in duration-300 mt-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
-                  <ShieldAlert className="w-4 h-4 text-emerald-600" />
-                  <span>Public Health Inspector / MOH Official Credentials</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Officer / PHI Registration ID *</label>
-                    <div className="relative">
-                      <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={officerId}
-                        onChange={(e) => setOfficerId(e.target.value)}
-                        placeholder="e.g. MOH-COL-04 or PHI-442"
-                        className="w-full pl-10 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
-                      />
-                    </div>
+                {/* Step 2: personal details */}
+                <div className="space-y-4">
+                  <StepHeading step={2} title="Your details" hint="Used to sign in and to identify you on records." />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Field id="username" label="Username" icon={User} required>
+                      <input id="username" type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)}
+                        placeholder="e.g. johndoe" className={inputClass} />
+                    </Field>
+                    <Field id="email" label="Email address" icon={Mail} required>
+                      <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                        placeholder="john@example.com" className={inputClass} />
+                    </Field>
+                    <Field id="password" label="Password" icon={Lock} required>
+                      <input id="password" type={showPassword ? "text" : "password"} autoComplete="new-password" value={password}
+                        onChange={(e) => setPassword(e.target.value)} placeholder="Create a password" className={`${inputClass} pr-12`} />
+                      <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}
+                        className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white">
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </Field>
+                    <Field id="phone" label="Phone number" icon={Phone} required>
+                      <input id="phone" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
+                        placeholder="0771234567" className={inputClass} />
+                    </Field>
+                    <Field id="birthday" label="Date of birth" icon={Calendar} required>
+                      <input id="birthday" type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} className={inputClass} />
+                    </Field>
+                    <Field id="nic" label="NIC number" icon={Landmark} required>
+                      <input id="nic" type="text" value={nicNumber} onChange={(e) => setNicNumber(e.target.value)}
+                        placeholder="199912345678" className={inputClass} />
+                    </Field>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Assigned District / MOH Area *</label>
-                    <div className="relative">
-                      <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <select
-                        value={assignedArea}
-                        onChange={(e) => setAssignedArea(e.target.value)}
-                        className="w-full pl-10 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 font-medium focus:border-emerald-600 focus:outline-none"
-                      >
-                        <option value="Colombo North">Colombo North</option>
-                        <option value="Colombo South">Colombo South</option>
-                        <option value="Colombo East">Colombo East</option>
-                        <option value="Gampaha">Gampaha</option>
-                        <option value="Negombo">Negombo</option>
-                        <option value="Kalutara">Kalutara</option>
-                        <option value="Kandy">Kandy</option>
-                        <option value="Matale">Matale</option>
-                        <option value="Galle">Galle</option>
-                        <option value="Matara">Matara</option>
-                        <option value="Kurunegala">Kurunegala</option>
-                        <option value="Jaffna">Jaffna</option>
-                        <option value="Ratnapura">Ratnapura</option>
-                        <option value="Kegalle">Kegalle</option>
-                        <option value="Anuradhapura">Anuradhapura</option>
-                        <option value="Badulla">Badulla</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Regional MOH Office</label>
-                  <div className="relative">
-                    <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={mohOffice}
-                      onChange={(e) => setMohOffice(e.target.value)}
-                      placeholder="e.g. MOH Office Kaduwela / Colombo North Directorate"
-                      className="w-full pl-10 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-emerald-600 focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Laboratory Specific Additional Fields */}
-            {role === "lab" && (
-              <div className="p-4 rounded-2xl bg-teal-50/70 border border-teal-100 space-y-4 animate-in fade-in duration-300 mt-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-teal-700">
-                  <FlaskConical className="w-4 h-4 text-teal-600" />
-                  <span>Laboratory Facility Information</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Laboratory Name *</label>
-                    <div className="relative">
-                      <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={labName}
-                        onChange={(e) => setLabName(e.target.value)}
-                        placeholder="e.g. Asiri Central Lab"
-                        className="w-full pl-10 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">License / Registration ID *</label>
-                    <div className="relative">
-                      <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={licenseId}
-                        onChange={(e) => setLicenseId(e.target.value)}
-                        placeholder="e.g. SLMC-LAB-2026-441"
-                        className="w-full pl-10 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Laboratory Address *</label>
-                  <div className="relative">
-                    <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                    <textarea
-                      rows={2}
-                      value={labAddress}
-                      onChange={(e) => setLabAddress(e.target.value)}
-                      placeholder="e.g. No. 114, Norris Canal Road, Colombo 10"
-                      className="w-full pl-10 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-teal-600 focus:outline-none resize-none"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Doctor Specific Additional Fields */}
-            {role === "doctor" && (
-              <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-4 animate-in fade-in duration-300 mt-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-blue-700">
-                  <Stethoscope className="w-4 h-4 text-blue-600" />
-                  <span>Doctor Professional Information</span>
-                </div>
-
-                {/* SLMC Registration Number & Verification */}
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <span>SLMC Registration Number *</span>
-                      <span className="text-[10px] text-blue-600 bg-blue-100/70 px-1.5 py-0.5 rounded font-semibold">
-                        medicalcouncil.lk
-                      </span>
-                    </label>
-                    <a
-                      href="https://medicalcouncil.lk/renewal/verify/registration"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1"
-                    >
-                      <span>Verify on SLMC Portal</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={slmcRegNo}
-                        onChange={(e) => {
-                          setSlmcRegNo(e.target.value);
-                          setSlmcVerified(null);
-                          setSlmcFeedback("");
-                        }}
-                        placeholder="e.g. SLMC-28491 or 24501"
-                        className={`w-full pl-10 pr-3 py-2 rounded-xl bg-white border text-xs text-slate-900 focus:outline-none transition-colors ${
-                          slmcVerified === true
-                            ? "border-emerald-500 focus:border-emerald-600"
-                            : slmcVerified === false
-                            ? "border-rose-400 focus:border-rose-600"
-                            : "border-slate-200 focus:border-blue-600"
-                        }`}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      disabled={slmcChecking || !slmcRegNo.trim()}
-                      onClick={handleVerifySlmc}
-                      className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 text-white disabled:text-slate-400 text-xs font-bold transition-all flex items-center gap-1.5 shrink-0"
-                    >
-                      {slmcChecking ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          <span>Checking...</span>
-                        </>
-                      ) : (
-                        <span>Verify SLMC</span>
-                      )}
-                    </button>
-                  </div>
-
-                  {slmcFeedback && (
-                    <div
-                      className={`text-[11px] p-2 rounded-lg flex items-start gap-1.5 mt-1 ${
-                        slmcVerified === true
-                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                          : "bg-rose-50 text-rose-800 border border-rose-200"
-                      }`}
-                    >
-                      {slmcVerified === true ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
-                      )}
-                      <span>{slmcFeedback}</span>
-                    </div>
+                  {/* Patient gender: used for pregnancy / breastfeeding medicine checks */}
+                  {role === "patient" && (
+                    <fieldset className="space-y-1.5">
+                      <legend className={labelClass}>Gender<span className="text-rose-500"> *</span></legend>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {(["female", "male"] as const).map((value) => {
+                          const active = gender === value;
+                          return (
+                            <label key={value}
+                              className={`flex cursor-pointer items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
+                                active
+                                  ? "border-blue-500 bg-blue-50 text-blue-700 ring-4 ring-blue-600/10 dark:border-blue-400/60 dark:bg-blue-500/10 dark:text-blue-200"
+                                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200 dark:hover:bg-white/[0.06]"
+                              }`}>
+                              <input type="radio" name="gender" value={value} checked={active} onChange={() => setGender(value)} className="sr-only" />
+                              {active && <Check className="h-4 w-4" strokeWidth={3} />}
+                              {value === "female" ? "Female" : "Male"}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <p className="pl-1 text-[11px] text-slate-500 dark:text-slate-400">Used only for medicine safety checks, such as pregnancy.</p>
+                    </fieldset>
                   )}
-
-                  <p className="text-[11px] text-slate-500">
-                    Registration will be verified with the Sri Lanka Medical Council (SLMC) before login is permitted.
-                  </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Degrees</label>
-                    <div className="relative">
-                      <GraduationCap className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={degrees}
-                        onChange={(e) => setDegrees(e.target.value)}
-                        placeholder="e.g. MBBS, MD"
-                        className="w-full pl-10 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-                      />
-                    </div>
-                  </div>
+                {/* Step 3: role-specific details */}
+                {role !== "patient" && (
+                  <div key={role} className="cine-reveal space-y-4 rounded-3xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 dark:border-white/10 dark:bg-white/[0.03]">
+                    <StepHeading step={3} title={extraStepTitle}
+                      hint={role === "doctor" ? "Verified with the Sri Lanka Medical Council before you can sign in."
+                        : role === "lab" ? "Shown to doctors and patients on lab results."
+                        : "Sets the area you see on the outbreak dashboard."} />
 
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Working Hospital</label>
-                    <div className="relative">
-                      <Building2 className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={workingHospital}
-                        onChange={(e) => setWorkingHospital(e.target.value)}
-                        placeholder="e.g. General Hospital"
-                        className="w-full pl-10 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </div>
+                    {role === "doctor" && (
+                      <>
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label htmlFor="slmc" className={labelClass}>SLMC registration number<span className="text-rose-500"> *</span></label>
+                            <a href="https://medicalcouncil.lk/renewal/verify/registration" target="_blank" rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-300">
+                              SLMC portal <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                          <div className="flex gap-2">
+                            <div className="group relative flex-1">
+                              <span className="pointer-events-none absolute left-1.5 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition group-focus-within:bg-blue-50 group-focus-within:text-blue-600 dark:bg-white/5 dark:group-focus-within:text-blue-300">
+                                <ShieldCheck className="h-4 w-4" />
+                              </span>
+                              <input id="slmc" type="text" value={slmcRegNo}
+                                onChange={(e) => { setSlmcRegNo(e.target.value); setSlmcVerified(null); setSlmcFeedback(""); }}
+                                placeholder="e.g. 24501"
+                                className={`${inputClass} ${slmcVerified === true ? "border-emerald-500! focus:ring-emerald-500/15!" : slmcVerified === false ? "border-rose-400! focus:ring-rose-500/15!" : ""}`} />
+                            </div>
+                            <button type="button" disabled={slmcChecking || !slmcRegNo.trim()} onClick={handleVerifySlmc}
+                              className="flex shrink-0 items-center gap-1.5 rounded-2xl bg-blue-600 px-4 text-xs font-bold text-white shadow-md shadow-blue-600/25 transition hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none dark:disabled:bg-white/10 dark:disabled:text-slate-500">
+                              {slmcChecking ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking…</> : "Verify"}
+                            </button>
+                          </div>
+                          {slmcFeedback && (
+                            <p className={`flex items-start gap-1.5 rounded-xl border p-2.5 text-[11px] font-medium ${
+                              slmcVerified === true
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-200"
+                                : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-200"}`}>
+                              {slmcVerified === true ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
+                              <span>{slmcFeedback}</span>
+                            </p>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <Field id="degrees" label="Degrees" icon={GraduationCap}>
+                            <input id="degrees" type="text" value={degrees} onChange={(e) => setDegrees(e.target.value)} placeholder="e.g. MBBS, MD" className={inputClass} />
+                          </Field>
+                          <Field id="hospital" label="Working hospital" icon={Building2}>
+                            <input id="hospital" type="text" value={workingHospital} onChange={(e) => setWorkingHospital(e.target.value)} placeholder="e.g. General Hospital" className={inputClass} />
+                          </Field>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label htmlFor="university" className={labelClass}>University</label>
+                          <select id="university" value={selectedUniversity} onChange={(e) => setSelectedUniversity(e.target.value)} className={plainInputClass}>
+                            <option value="">Select university</option>
+                            {universityList.map((uni) => <option key={uni} value={uni}>{uni}</option>)}
+                            <option value="other">Other university</option>
+                          </select>
+                        </div>
+                        {selectedUniversity === "other" && (
+                          <div className="space-y-1.5">
+                            <label htmlFor="otherUniversity" className={labelClass}>University name</label>
+                            <input id="otherUniversity" type="text" value={otherUniversity} onChange={(e) => setOtherUniversity(e.target.value)}
+                              placeholder="Enter university name" className={plainInputClass} />
+                          </div>
+                        )}
+                      </>
+                    )}
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">University</label>
-                  <select
-                    value={selectedUniversity}
-                    onChange={(e) => setSelectedUniversity(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-blue-600"
-                  >
-                    <option value="">Select University</option>
-                    {universityList.map((uni) => (
-                      <option key={uni} value={uni}>
-                        {uni}
-                      </option>
-                    ))}
-                    <option value="other">Other University</option>
-                  </select>
-                </div>
+                    {role === "lab" && (
+                      <>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <Field id="labName" label="Laboratory name" icon={Building2} required>
+                            <input id="labName" type="text" value={labName} onChange={(e) => setLabName(e.target.value)} placeholder="e.g. Asiri Central Lab" className={inputClass} />
+                          </Field>
+                          <Field id="licenseId" label="Licence / registration ID" icon={ShieldCheck} required>
+                            <input id="licenseId" type="text" value={licenseId} onChange={(e) => setLicenseId(e.target.value)} placeholder="e.g. SLMC-LAB-2026-441" className={inputClass} />
+                          </Field>
+                        </div>
+                        <div className="space-y-1.5">
+                          <label htmlFor="labAddress" className={labelClass}>Laboratory address<span className="text-rose-500"> *</span></label>
+                          <div className="group relative">
+                            <span className="pointer-events-none absolute left-1.5 top-1.5 z-10 flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-400 transition group-focus-within:bg-blue-50 group-focus-within:text-blue-600 dark:bg-white/5 dark:group-focus-within:text-blue-300">
+                              <MapPin className="h-4 w-4" />
+                            </span>
+                            <textarea id="labAddress" rows={2} value={labAddress} onChange={(e) => setLabAddress(e.target.value)}
+                              placeholder="e.g. No. 114, Norris Canal Road, Colombo 10" className={`${inputClass} resize-none py-3`} />
+                          </div>
+                        </div>
+                      </>
+                    )}
 
-                {selectedUniversity === "other" && (
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Other University Name</label>
-                    <input
-                      type="text"
-                      value={otherUniversity}
-                      onChange={(e) => setOtherUniversity(e.target.value)}
-                      placeholder="Enter university name"
-                      className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 focus:border-blue-600"
-                    />
+                    {role === "medical_officer" && (
+                      <>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                          <Field id="officerId" label="Officer / PHI registration ID" icon={ShieldCheck} required>
+                            <input id="officerId" type="text" value={officerId} onChange={(e) => setOfficerId(e.target.value)} placeholder="e.g. PHI-442" className={inputClass} />
+                          </Field>
+                          <Field id="area" label="Assigned MOH area" icon={MapPin} required>
+                            <select id="area" value={assignedArea} onChange={(e) => setAssignedArea(e.target.value)} className={inputClass}>
+                              {AREAS.map((area) => <option key={area} value={area}>{area}</option>)}
+                            </select>
+                          </Field>
+                        </div>
+                        <Field id="moh" label="Regional MOH office" icon={Building2}>
+                          <input id="moh" type="text" value={mohOffice} onChange={(e) => setMohOffice(e.target.value)}
+                            placeholder={`e.g. MOH Office - ${assignedArea}`} className={inputClass} />
+                        </Field>
+                      </>
+                    )}
                   </div>
                 )}
+
+                <button type="submit" disabled={loading}
+                  className="btn-shine flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-blue-600 to-indigo-600 py-4 text-sm font-semibold text-white shadow-xl shadow-blue-600/30 transition hover:-translate-y-0.5 hover:shadow-blue-600/45 active:translate-y-0 disabled:translate-y-0 disabled:opacity-70">
+                  {loading
+                    ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" /> Creating account…</>
+                    : <>Create account <ArrowRight className="h-4 w-4" /></>}
+                </button>
+              </form>
+
+              <div className="my-6 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500" aria-hidden="true">
+                <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" /> Already have an account? <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
               </div>
-            )}
 
-            {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-xl shadow-blue-600/30 hover:shadow-blue-600/40 transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer mt-6"
-            >
-              {loading ? (
-                <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <>
-                  <span>Create Account</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
+              <Link href="/login"
+                className="group flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3.5 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:border-blue-200 hover:text-blue-700 hover:shadow-lg hover:shadow-blue-900/5 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:border-blue-400/30">
+                <LogIn className="h-4 w-4" /> Sign in instead
+              </Link>
+            </div>
 
-          {/* Footer Link */}
-          <div className="text-center mt-6 pt-6 border-t border-slate-100 text-xs text-slate-500 font-medium">
-            Already have an account?{" "}
-            <Link href="/login" className="text-blue-600 hover:underline font-bold ml-1">
-              Sign In
-            </Link>
+            <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 dark:text-slate-500">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Doctors are verified with the SLMC before they can prescribe.
+            </p>
           </div>
-
-        </div>
+        </main>
       </div>
+
+      {/* ── Visual side (large screens) ── */}
+      <AuthScene
+        image={registerImage}
+        position="object-[50%_30%]"
+        eyebrow="Join MediTrack"
+        title={<>Hundreds of medicines.<br /><span className="cine-shine">One safe choice.</span></>}
+        text="Every medicine is checked against the patient's allergies, age, weight, conditions and current medicines before it reaches the prescription pad."
+        chips={[
+          { icon: Pill, label: "Dose worked out", value: "15 mg/kg · every 6 h" },
+          { icon: ShieldCheck, label: "Doctor approved", value: "Sent to the patient" },
+        ]}
+        stats={[["6", "Safety checks"], ["4", "Account types"], ["1", "Connected record"]]}
+      />
     </div>
   );
 }
