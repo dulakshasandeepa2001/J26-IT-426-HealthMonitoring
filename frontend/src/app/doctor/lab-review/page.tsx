@@ -19,7 +19,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  ArrowLeft,
   Activity,
   Layers,
   Calendar,
@@ -509,30 +508,15 @@ export default function DoctorLabReviewPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
-      {/* Top Navigation */}
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur-md sticky top-0 z-30 px-6 py-3.5 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/doctor/dashboard"
-            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600" />
-                <span>Physician Lab Report & Verification Portal</span>
-              </h1>
-            </div>
-            <p className="text-xs text-slate-500 font-medium">
-              OCR Layout Extraction &bull; LOINC Normalization &bull; Physician-in-the-Loop Review Gate (FR11)
-            </p>
-          </div>
+    <div className="flex flex-1 flex-col text-slate-900">
+      {/* Page heading (the doctor shell already shows the MediTrack bar) */}
+      <div className="mx-auto flex w-full max-w-[1700px] flex-wrap items-center justify-between gap-4 px-4 pt-6 sm:px-6">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight">Lab Review</h1>
+          <p className="mt-1 text-xs text-slate-500">Check lab reports, confirm the extracted results and approve them before the patient sees them.</p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={fetchModelMetrics}
             className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition shadow-xs"
@@ -579,10 +563,11 @@ export default function DoctorLabReviewPage() {
             <span>Upload Report</span>
           </button>
         </div>
-      </header>
+      </div>
 
       {/* Main Workspace: 2-Column Side-by-Side Review */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="mx-auto flex w-full max-w-[1700px] flex-1 overflow-hidden p-4 sm:p-6">
+        <div className="flex flex-1 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         {/* Left Sidebar: Report List */}
         <aside className="w-80 border-r border-slate-200 bg-white flex flex-col">
           <div className="p-4 border-b border-slate-100 space-y-3">
@@ -1085,6 +1070,7 @@ export default function DoctorLabReviewPage() {
             <span className="text-xs text-slate-400">Select a lab report from the sidebar to begin physician review.</span>
           </div>
         )}
+        </div>
       </div>
 
       {/* Modal 1: Order Lab Requisition */}
