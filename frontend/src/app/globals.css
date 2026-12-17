@@ -233,6 +233,16 @@ html.dark body {
 }
 .btn-shine:hover::before { transform: translateX(120%); }
 
+/* Thin scrollbar for scrolling inside the sign-in / sign-up card. */
+.card-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+.card-scroll::-webkit-scrollbar { width: 6px; }
+.card-scroll::-webkit-scrollbar-track { background: transparent; margin: 18px 0; }
+.card-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+.card-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.7); }
+
 @keyframes cineShake {
   0%, 100% { transform: translateX(0); }
   20% { transform: translateX(-6px); }

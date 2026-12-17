@@ -231,9 +231,9 @@ export default function Register() {
   const extraStepTitle = role === "doctor" ? "Professional details" : role === "lab" ? "Laboratory details" : "Officer details";
 
   return (
-    <div data-theme-native className="flex min-h-screen bg-white font-sans text-slate-900 selection:bg-blue-600 selection:text-white dark:bg-slate-950 dark:text-slate-100">
+    <div data-theme-native className="flex h-[100dvh] overflow-clip bg-white font-sans text-slate-900 selection:bg-blue-600 selection:text-white dark:bg-slate-950 dark:text-slate-100">
       {/* ── Form side ── */}
-      <div className="relative flex w-full flex-col lg:w-1/2">
+      <div className="relative flex min-h-0 w-full flex-col lg:w-1/2">
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div className="absolute -left-32 top-10 h-80 w-80 rounded-full bg-blue-200/40 blur-[120px] dark:bg-blue-600/20" />
           <div className="absolute bottom-40 right-0 h-72 w-72 rounded-full bg-indigo-200/40 blur-[120px] dark:bg-indigo-600/20" />
@@ -247,17 +247,18 @@ export default function Register() {
           <ThemeToggle />
         </header>
 
-        <main className="relative flex flex-1 justify-center px-5 pb-14 pt-2 sm:px-10">
-          <div className="cine-reveal w-full max-w-[560px]">
+        <main className="relative flex min-h-0 flex-1 items-center justify-center px-5 pb-5 pt-1 sm:px-10">
+          <div className="cine-reveal flex max-h-full w-full max-w-[560px] flex-col">
             <AuthSceneBanner image={registerImage} position="object-[50%_30%]" caption="Join the network that checks every medicine." />
 
-            <Link href="/" className="group inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-blue-600 dark:text-slate-400 dark:hover:text-white">
+            <Link href="/" className="group inline-flex w-fit shrink-0 items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-blue-600 dark:text-slate-400 dark:hover:text-white">
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Back to home
             </Link>
 
             {/* Card */}
-            <div className="relative mt-5 rounded-[2rem] border border-slate-200/80 bg-white/85 p-6 shadow-2xl shadow-blue-950/10 backdrop-blur-xl sm:p-8 dark:border-white/10 dark:bg-slate-900/70 dark:shadow-black/40">
-              <div className="absolute inset-x-10 -top-px h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent" aria-hidden="true" />
+            <div className="relative mt-4 flex min-h-0 flex-col overflow-clip rounded-[2rem] border border-slate-200/80 bg-white/85 shadow-2xl shadow-blue-950/10 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/70 dark:shadow-black/40">
+              <div className="absolute inset-x-10 top-0 z-10 h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent" aria-hidden="true" />
+              <div className="card-scroll min-h-0 overflow-y-auto overscroll-contain p-6 sm:p-8">
 
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -504,9 +505,10 @@ export default function Register() {
                 className="group flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3.5 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:border-blue-200 hover:text-blue-700 hover:shadow-lg hover:shadow-blue-900/5 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:border-blue-400/30">
                 <LogIn className="h-4 w-4" /> Sign in instead
               </Link>
+              </div>
             </div>
 
-            <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 dark:text-slate-500">
+            <p className="mt-4 flex shrink-0 items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 dark:text-slate-500">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Doctors are verified with the SLMC before they can prescribe.
             </p>
           </div>

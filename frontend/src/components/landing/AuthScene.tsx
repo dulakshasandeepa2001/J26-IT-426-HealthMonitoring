@@ -17,7 +17,7 @@ export function AuthScene({ image, position = "object-center", eyebrow, title, t
 }) {
   return (
     <aside data-theme-native aria-hidden="true"
-      className="cine-grain relative hidden overflow-hidden bg-slate-950 lg:sticky lg:top-0 lg:block lg:h-screen lg:w-1/2">
+      className="cine-grain relative hidden overflow-clip bg-slate-950 lg:sticky lg:top-0 lg:block lg:h-screen lg:w-1/2">
       <Image src={image} alt="" fill priority placeholder="blur" sizes="50vw" className={`cine-kenburns object-cover ${position}`} />
       <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-slate-950/30" />
       <div className="absolute inset-0 bg-gradient-to-r from-slate-950/70 via-transparent to-transparent" />
@@ -71,7 +71,7 @@ export function AuthSceneBanner({ image, position = "object-center", caption }: 
   image: StaticImageData; position?: string; caption: string;
 }) {
   return (
-    <div data-theme-native aria-hidden="true" className="relative mb-7 h-40 overflow-hidden rounded-3xl bg-slate-950 shadow-xl shadow-blue-950/20 lg:hidden">
+    <div data-theme-native aria-hidden="true" className="relative mb-5 h-32 shrink-0 overflow-clip rounded-3xl bg-slate-950 shadow-xl shadow-blue-950/20 lg:hidden">
       <Image src={image} alt="" fill placeholder="blur" sizes="100vw" className={`cine-kenburns object-cover ${position}`} />
       <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent" />
       <p className="absolute bottom-4 left-5 right-5 text-sm font-semibold text-white">{caption}</p>

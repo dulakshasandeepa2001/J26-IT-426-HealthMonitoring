@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  AlertCircle, ArrowBigUp, ArrowLeft, ArrowRight, Eye, EyeOff, FlaskConical, HeartPulse, Lock, LogIn, Radar, ShieldCheck,
-  Stethoscope, User, UserCog, UserPlus,
+  AlertCircle, ArrowBigUp, ArrowLeft, ArrowRight, Eye, EyeOff, HeartPulse, Lock, LogIn, ShieldCheck, User, UserPlus,
 } from "lucide-react";
 import { apiRequest, getSession } from "@/lib/api";
 import { BrandMark } from "@/components/landing/BrandMark";
@@ -22,14 +21,6 @@ function dashboardFor(role: string) {
 }
 
 const inputClass = "w-full rounded-2xl border border-slate-200 bg-white py-4 pl-[3.6rem] pr-4 text-sm font-medium text-slate-900 placeholder-slate-400 shadow-sm transition hover:border-slate-300 focus:border-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-600/15 dark:border-white/10 dark:bg-slate-950/40 dark:text-white dark:placeholder-slate-500 dark:hover:border-white/20 dark:focus:border-blue-400 dark:focus:ring-blue-400/20";
-
-const ROLES = [
-  { icon: Stethoscope, label: "Doctor" },
-  { icon: HeartPulse, label: "Patient" },
-  { icon: FlaskConical, label: "Lab" },
-  { icon: Radar, label: "Officer" },
-  { icon: UserCog, label: "Admin" },
-];
 
 export default function Login() {
   const router = useRouter();
@@ -87,9 +78,9 @@ export default function Login() {
   };
 
   return (
-    <div data-theme-native className="flex min-h-screen bg-white font-sans text-slate-900 selection:bg-blue-600 selection:text-white dark:bg-slate-950 dark:text-slate-100">
+    <div data-theme-native className="flex h-[100dvh] overflow-clip bg-white font-sans text-slate-900 selection:bg-blue-600 selection:text-white dark:bg-slate-950 dark:text-slate-100">
       {/* ── Form side ── */}
-      <div className="relative flex w-full flex-col lg:w-1/2">
+      <div className="relative flex min-h-0 w-full flex-col lg:w-1/2">
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div className="absolute -left-32 top-10 h-80 w-80 rounded-full bg-blue-200/40 blur-[120px] dark:bg-blue-600/20" />
           <div className="absolute -bottom-20 right-0 h-72 w-72 rounded-full bg-indigo-200/40 blur-[120px] dark:bg-indigo-600/20" />
@@ -103,17 +94,18 @@ export default function Login() {
           <ThemeToggle />
         </header>
 
-        <main className="relative flex flex-1 items-center justify-center px-5 pb-12 pt-4 sm:px-10">
-          <div className="cine-reveal w-full max-w-[440px]">
+        <main className="relative flex min-h-0 flex-1 items-center justify-center px-5 pb-5 pt-1 sm:px-10">
+          <div className="cine-reveal flex max-h-full w-full max-w-[440px] flex-col">
             <AuthSceneBanner image={authImage} position="object-[30%_25%]" caption="Care starts with listening." />
-            <Link href="/" className="group inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-blue-600 dark:text-slate-400 dark:hover:text-white">
+            <Link href="/" className="group inline-flex w-fit shrink-0 items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-blue-600 dark:text-slate-400 dark:hover:text-white">
               <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Back to home
             </Link>
 
             {/* Card */}
-            <div className="relative mt-5 rounded-[2rem] border border-slate-200/80 bg-white/85 p-6 shadow-2xl shadow-blue-950/10 backdrop-blur-xl sm:p-8 dark:border-white/10 dark:bg-slate-900/70 dark:shadow-black/40">
+            <div className="relative mt-4 flex min-h-0 flex-col overflow-clip rounded-[2rem] border border-slate-200/80 bg-white/85 shadow-2xl shadow-blue-950/10 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/70 dark:shadow-black/40">
               {/* Glow line along the top edge */}
-              <div className="absolute inset-x-10 -top-px h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent" aria-hidden="true" />
+              <div className="absolute inset-x-10 top-0 z-10 h-px bg-gradient-to-r from-transparent via-blue-500 to-transparent" aria-hidden="true" />
+              <div className="card-scroll min-h-0 overflow-y-auto overscroll-contain p-6 sm:p-8">
 
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -127,23 +119,6 @@ export default function Login() {
                     <span className="relative inline-flex h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-400 dark:border-slate-900" />
                   </span>
                 </span>
-              </div>
-
-              {/* One sign-in, every role */}
-              <div className="mt-6 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 dark:border-white/5 dark:bg-white/[0.03]">
-                <ul className="grid grid-cols-5 gap-1.5">
-                  {ROLES.map(({ icon: Icon, label }) => (
-                    <li key={label} title={label} className="flex flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-center">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-blue-600 shadow-sm ring-1 ring-slate-200/80 dark:bg-white/5 dark:text-blue-300 dark:ring-white/10">
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span className="text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-400">{label}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 border-t border-slate-200/70 pt-2.5 text-center text-[11px] text-slate-500 dark:border-white/5 dark:text-slate-400">
-                  One sign-in for every role. Your own dashboard opens automatically.
-                </p>
               </div>
 
               {error && (
@@ -212,9 +187,10 @@ export default function Login() {
                 className="group flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-3.5 text-sm font-semibold text-slate-800 transition hover:-translate-y-0.5 hover:border-blue-200 hover:text-blue-700 hover:shadow-lg hover:shadow-blue-900/5 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:border-blue-400/30">
                 <UserPlus className="h-4 w-4" /> Create an account
               </Link>
+              </div>
             </div>
 
-            <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 dark:text-slate-500">
+            <p className="mt-4 flex shrink-0 items-center justify-center gap-1.5 text-center text-[11px] text-slate-400 dark:text-slate-500">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Protected sign-in. Every prescription is still approved by a doctor.
             </p>
           </div>
