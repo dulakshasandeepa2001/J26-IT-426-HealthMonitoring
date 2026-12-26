@@ -19,7 +19,7 @@ config = Config(RepositoryEnv(str(ENV_FILE)) if ENV_FILE.is_file() else Reposito
 # -----------------------------------------
 # SECURITY
 # -----------------------------------------
-SECRET_KEY = 'django-insecure-o(j5nzv3qn3cqu-*lgjl4og(5q4i)a*j_yr6rxk0z_&-3e*gpx'
+SECRET_KEY = 'SECRECT_KEY_setting'
 DEBUG = True
 ALLOWED_HOSTS = ['*', 'localhost', '127.0.0.1']
 
@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     'prescription_review',
     'medicine_knowledge',
     'prescription_drafts',
+    'triage',
+    'exposure_ml',
 ]
 
 # Custom User Model
@@ -87,41 +89,7 @@ WSGI_APPLICATION = 'medicare_project.wsgi.application'
 # -----------------------------------------
 # DATABASE CONFIGURATION
 # -----------------------------------------
-try:
-    DATABASES = {'default': build_database_config(config, BASE_DIR)}
-except Exception:
-    def is_supabase_reachable():
-        try:
-            s = socket.create_connection(('db.wixgbvdcwteghicynwvz.supabase.co', 5432), timeout=2)
-            s.close()
-            return True
-        except Exception:
-            return False
-
-    if is_supabase_reachable():
-        DATABASES = {
-            'default': {
-                'ENGINE': 'django.db.backends.postgresql',
-                'NAME': 'postgres',
-                'USER': 'postgres',
-                'PASSWORD': config('SUPABASE_DB_PASSWORD', default='Ddugiborn@2001'),
-                'HOST': 'db.wixgbvdcwteghicynwvz.supabase.co',
-                'PORT': '5432',
-                'OPTIONS': {
-                    'sslmode': 'require',
-                },
-            }
-        }
-        print("[INFO] Connected to Supabase PostgreSQL Database!")
-    else:
-        DATABASES = {
-            'default': {
-                'ENGINE': 'django.db.backends.sqlite3',
-                'NAME': BASE_DIR / 'db.sqlite3',
-            }
-        }
-        print("[INFO] Offline/Fallback mode: Falling back to local SQLite Database!")
-
+DATABASES = {'default': build_database_config(config, BASE_DIR)}
 # -----------------------------------------
 # PASSWORD VALIDATION
 # -----------------------------------------

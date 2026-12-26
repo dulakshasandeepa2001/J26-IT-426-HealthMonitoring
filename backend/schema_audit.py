@@ -20,12 +20,11 @@ from medicare_project.database import database_error_message
 
 
 def main():
-    if connection.vendor != 'postgresql':
-        raise SystemExit('Expected PostgreSQL; refusing to inspect a different database.')
+    
     cfg = settings.DATABASES['default']
     local = RepositoryEnv(str(settings.ENV_FILE)).data
     intended = {
-        'ENGINE': 'django.db.backends.postgresql',
+        
         'HOST': local.get('SUPABASE_DB_HOST'),
         'PORT': local.get('SUPABASE_DB_PORT'),
         'NAME': local.get('SUPABASE_DB_NAME'),

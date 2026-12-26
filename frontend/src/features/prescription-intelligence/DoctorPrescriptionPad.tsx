@@ -3,11 +3,13 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { 
   FileText, Plus, Trash2, CheckCircle2, XCircle, Printer, AlertTriangle, 
-  Sparkles, RefreshCw, ShieldAlert, HeartPulse, Stethoscope, Clock, Calendar
+  Sparkles, RefreshCw, ShieldAlert, HeartPulse, Stethoscope, Clock, Calendar,
+  Smartphone, Send, Loader2
 } from "lucide-react";
 import type { usePrescription } from "./usePrescription";
 import { conditionLabel } from "./analysisData";
 import { SmartMedicineRanker, type RankedMedicine } from "./SmartMedicineRanker";
+import { apiRequest } from "@/lib/api";
 
 export interface PrescribedMedicine {
   id: string;
@@ -345,6 +347,11 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
   const [advice, setAdvice] = useState<string>("Adequate rest, drink 2-3L fluids daily. Return for urgent evaluation if warning signs appear.");
   const [status, setStatus] = useState<"draft" | "approved" | "rejected">("draft");
   const [approvedAt, setApprovedAt] = useState<string | null>(null);
+  const [sendingToMobile, setSendingToMobile] = useState<boolean>(false);
+  const [sentToMobile, setSentToMobile] = useState<boolean>(false);
+  const [sentAt, setSentAt] = useState<string | null>(null);
+  const [sentRxCode, setSentRxCode] = useState<string | null>(null);
+  const [mobileSyncError, setMobileSyncError] = useState<string | null>(null);
 
   // Initialize or load from local storage
   useEffect(() => {
@@ -369,6 +376,52 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     setStatus("draft");
     setApprovedAt(null);
   }, [storageKey, activeDiagnosis]);
+
+  // Check backend for an already-issued prescription for this consultation
+  useEffect(() => {
+    let active = true;
+    setSentToMobile(false);
+    setSentAt(null);
+    setSentRxCode(null);
+    setMobileSyncError(null);
+    if (!visit?.id) return;
+
+    void apiRequest(`/api/prescription/issued-prescriptions/?consultation=${encodeURIComponent(visit.id)}`)
+      .then((res) => {
+        if (!active) return;
+        const rxRow = res?.prescription;
+        if (rxRow && rxRow.status === "issued") {
+          setSentToMobile(true);
+          setSentAt(rxRow.issued_at || null);
+          setSentRxCode(rxRow.rx_code || null);
+          setStatus("approved");
+          setApprovedAt(rxRow.issued_at || null);
+          if (Array.isArray(rxRow.medicines) && rxRow.medicines.length > 0) {
+            setMedicines(
+              rxRow.medicines.map((m: Record<string, unknown>, idx: number) => ({
+                id: String(m.id || `med-${idx + 1}`),
+                name: String(m.name || ""),
+                dosage: String(m.dosage || ""),
+                frequency: String(m.frequency || ""),
+                duration: String(m.duration || ""),
+                instructions: String(m.instructions || ""),
+                isAiSuggested: false,
+              }))
+            );
+          }
+          if (typeof rxRow.advice === "string" && rxRow.advice.trim()) {
+            setAdvice(rxRow.advice);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep local draft intact if backend check fails transiently
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [visit?.id]);
 
   // Save changes to storage
   const persist = useCallback((
@@ -466,19 +519,61 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     persist(updated, advice, status);
   };
 
-  // Approve action
+  // Send / Approve prescription to backend so the patient receives it on mobile immediately
+  const handleSendToMobile = useCallback(async () => {
+    if (!visit || !patient) return;
+    const validMeds = medicines.filter((m) => m.name.trim().length > 0);
+    if (validMeds.length === 0) {
+      setMobileSyncError("Add at least one medication before sending to the patient.");
+      return;
+    }
+
+    setSendingToMobile(true);
+    setMobileSyncError(null);
+    try {
+      const res = await apiRequest("/api/prescription/issued-prescriptions/", {
+        method: "POST",
+        body: JSON.stringify({
+          consultation_id: visit.id,
+          diagnosis: activeDiagnosis,
+          medicines: validMeds,
+          advice,
+          action: "issue",
+        }),
+      });
+      const issuedTime = res?.prescription?.issued_at || new Date().toISOString();
+      setStatus("approved");
+      setApprovedAt(issuedTime);
+      setSentToMobile(true);
+      setSentAt(issuedTime);
+      setSentRxCode(res?.prescription?.rx_code || null);
+      persist(medicines, advice, "approved", issuedTime);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to send prescription to patient mobile app.";
+      setMobileSyncError(msg);
+    } finally {
+      setSendingToMobile(false);
+    }
+  }, [visit, patient, medicines, activeDiagnosis, advice, persist]);
+
+  // Approve action (also delivers to patient mobile app)
   const handleApprove = () => {
-    const now = new Date().toISOString();
-    setStatus("approved");
-    setApprovedAt(now);
-    persist(medicines, advice, "approved", now);
+    void handleSendToMobile();
   };
 
   // Reject / Edit again action
   const handleRejectOrUnlock = () => {
     setStatus("draft");
     setApprovedAt(null);
+    setSentToMobile(false);
+    setMobileSyncError(null);
     persist(medicines, advice, "draft", null);
+    if (visit?.id) {
+      void apiRequest("/api/prescription/issued-prescriptions/", {
+        method: "POST",
+        body: JSON.stringify({ consultation_id: visit.id, action: "withdraw" }),
+      }).catch(() => {});
+    }
   };
 
   return {
@@ -497,6 +592,11 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     setStatus,
     approvedAt,
     setApprovedAt,
+    sendingToMobile,
+    sentToMobile,
+    sentAt,
+    sentRxCode,
+    mobileSyncError,
     persist,
     updateMedicine,
     addMedicine,
@@ -504,6 +604,7 @@ export function usePrescriptionPadState(rx: ReturnType<typeof usePrescription>) 
     handleApplyAllRanked,
     handleAddOneRanked,
     handleApprove,
+    handleSendToMobile,
     handleRejectOrUnlock
   };
 }
@@ -530,11 +631,17 @@ export function DoctorPrescriptionPad({
     setAdvice,
     status,
     approvedAt,
+    sendingToMobile,
+    sentToMobile,
+    sentAt,
+    sentRxCode,
+    mobileSyncError,
     persist,
     updateMedicine,
     addMedicine,
     removeMedicine,
     handleApprove,
+    handleSendToMobile,
     handleRejectOrUnlock
   } = pad;
 
@@ -579,9 +686,26 @@ export function DoctorPrescriptionPad({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {status === "approved" ? (
             <>
+              <button
+                type="button"
+                onClick={() => void handleSendToMobile()}
+                disabled={sendingToMobile}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-md transition hover:bg-emerald-600 disabled:opacity-60 active:scale-95"
+              >
+                {sendingToMobile ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Smartphone className="h-3.5 w-3.5" />
+                )}
+                {sendingToMobile
+                  ? "Sending..."
+                  : sentToMobile
+                  ? "Sent to Mobile ✓ (Resend)"
+                  : "Send to Patient Mobile"}
+              </button>
               <button
                 type="button"
                 onClick={handlePrint}
@@ -601,11 +725,16 @@ export function DoctorPrescriptionPad({
             <>
               <button
                 type="button"
-                onClick={handleApprove}
-                disabled={medicines.length === 0}
+                onClick={() => void handleSendToMobile()}
+                disabled={sendingToMobile || medicines.length === 0}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-md transition hover:bg-emerald-600 disabled:opacity-50 active:scale-95"
               >
-                <CheckCircle2 className="h-4 w-4" /> Approve Prescription
+                {sendingToMobile ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                {sendingToMobile ? "Approving & Sending..." : "Approve & Send to Mobile"}
               </button>
               <button
                 type="button"
@@ -624,6 +753,41 @@ export function DoctorPrescriptionPad({
           )}
         </div>
       </div>
+
+      {/* ── Mobile Delivery Status Banners ── */}
+      {sentToMobile && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 shadow-sm print:hidden">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>
+              <strong>Delivered to {patient.display_name || `Patient #${patient.id}`}&apos;s MediTrack Mobile App</strong>
+              {sentRxCode && <span className="ml-2 rounded-md bg-emerald-100 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-800">Rx ID: {sentRxCode}</span>}
+            </span>
+          </div>
+          {sentAt && (
+            <span className="text-[11px] font-medium text-emerald-700">
+              {new Date(sentAt).toLocaleString()}
+            </span>
+          )}
+        </div>
+      )}
+
+      {mobileSyncError && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 shadow-sm print:hidden">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span><strong>Could not send to mobile:</strong> {mobileSyncError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleSendToMobile()}
+            disabled={sendingToMobile}
+            className="rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* ── Realistic Prescription Sheet (Printed / Visual) ── */}
       <div 

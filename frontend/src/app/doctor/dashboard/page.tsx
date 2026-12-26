@@ -309,12 +309,22 @@ export default function DoctorDashboard() {
   const recordingTimerRef = React.useRef<any>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const speechRecognitionRef = React.useRef<any>(null);
+  const liveWhisperTimerRef = React.useRef<any>(null);
+  const liveWhisperBusyRef = React.useRef<boolean>(false);
+  const liveWhisperAbortRef = React.useRef<AbortController | null>(null);
+  const liveBackendTextRef = React.useRef<string>("");
   const capturedLiveTextRef = React.useRef<string>("");
   const [consultationLanguage, setConsultationLanguage] = useState<"si" | "en" | "auto">("si");
+  const [micDevices, setMicDevices] = useState<{ deviceId: string; label: string }[]>([]);
+  const [selectedMicId, setSelectedMicId] = useState<string>("");
+  const userPickedMicRef = React.useRef<boolean>(false);
+  const [micLevel, setMicLevel] = useState<number>(0);
+  const [micSilentWarning, setMicSilentWarning] = useState<boolean>(false);
+  const audioContextRef = React.useRef<AudioContext | null>(null);
+  const micLevelTimerRef = React.useRef<any>(null);
+  const maxMicLevelRef = React.useRef<number>(0);
 
-  const [transcript, setTranscript] = useState(
-    "Doctor, the patient reports high fever, severe headache, and nausea for 3 days."
-  );
+  const [transcript, setTranscript] = useState("");
   const [aiAnalysis, setAiAnalysis] = useState<any>(null);
   const [selectedCondition, setSelectedCondition] = useState<any>(null);
   const [analyzingAi, setAnalyzingAi] = useState(false);
@@ -328,6 +338,41 @@ export default function DoctorDashboard() {
     respiratory_rate: "",
     stethoscope_auscultation: "Normal Vesicular (Clear)",
   });
+  const [mobileTriageQueue, setMobileTriageQueue] = useState<any[]>([]);
+  const [infectiousDays, setInfectiousDays] = useState<number>(3);
+  const [confirmingExposure, setConfirmingExposure] = useState(false);
+
+  useEffect(() => {
+    apiRequest("/api/triage/doctor-queue/")
+      .then((res) => {
+        if (Array.isArray(res?.assessments)) {
+          setMobileTriageQueue(res.assessments);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleConfirmInfectiousCase = async (diseaseLabel: string) => {
+    const activePatient = queue[currentPatientIndex];
+    const patientUsername = activePatient?.name || "gagana";
+    setConfirmingExposure(true);
+    try {
+      await apiRequest("/api/exposure/confirm-diagnosis/", {
+        method: "POST",
+        body: JSON.stringify({
+          patient_username: patientUsername,
+          doctor_id: doctorId,
+          disease_code: diseaseLabel,
+          infectious_days_after: infectiousDays,
+        }),
+      });
+      alert(`Recorded ${diseaseLabel} for ${patientUsername} (${infectiousDays}d infectious window) for contact tracing & hotspots.`);
+    } catch (err: any) {
+      alert(err?.message || "Could not record infectious episode.");
+    } finally {
+      setConfirmingExposure(false);
+    }
+  };
 
   // Sidebar tab switcher: Queue vs Tasks
   const [sidebarTab, setSidebarTab] = useState<"queue" | "tasks">("queue");
@@ -690,6 +735,74 @@ export default function DoctorDashboard() {
     }
   };
 
+  const scoreMicDevice = (d: MediaDeviceInfo) => {
+    const label = d.label || "";
+    if (/stereo mix/i.test(label)) return -100;
+    if (/hands-free|ag audio/i.test(label)) return -50;
+    if (d.deviceId === "default" || d.deviceId === "communications") return -10;
+    if (/microphone.*realtek|internal|array|usb/i.test(label)) return 30;
+    if (/mic in|front panel/i.test(label)) return 20;
+    return 5;
+  };
+
+  const refreshMicDevices = React.useCallback(async () => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) {
+      return [] as { deviceId: string; label: string; score: number }[];
+    }
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const rawInputs = devices.filter((d) => d.kind === "audioinput");
+      const concrete = rawInputs.filter((d) => d.deviceId !== "communications");
+      const list = (concrete.length > 0 ? concrete : rawInputs).map((d, idx) => ({
+        deviceId: d.deviceId,
+        label: d.label || `Microphone ${idx + 1}`,
+        score: scoreMicDevice(d),
+      }));
+      const sorted = [...list].sort((a, b) => b.score - a.score);
+      setMicDevices(list.map(({ deviceId, label }) => ({ deviceId, label })));
+      if (sorted.length > 0) {
+        setSelectedMicId((prev) => {
+          const exists = prev && list.some((m) => m.deviceId === prev);
+          if (userPickedMicRef.current && exists) return prev;
+          if (!exists) return sorted[0].deviceId;
+          const prevItem = list.find((m) => m.deviceId === prev);
+          if (prevItem && sorted[0].score > prevItem.score) return sorted[0].deviceId;
+          return prev;
+        });
+      }
+      return sorted;
+    } catch (_) {
+      return [] as { deviceId: string; label: string; score: number }[];
+    }
+  }, []);
+
+  const cleanupAudioMeter = React.useCallback(() => {
+    if (micLevelTimerRef.current) {
+      clearInterval(micLevelTimerRef.current);
+      micLevelTimerRef.current = null;
+    }
+    if (audioContextRef.current) {
+      try {
+        void audioContextRef.current.close();
+      } catch (_) {}
+      audioContextRef.current = null;
+    }
+    setMicLevel(0);
+  }, []);
+
+  useEffect(() => {
+    void refreshMicDevices();
+    const md = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+    const onChange = () => {
+      void refreshMicDevices();
+    };
+    md?.addEventListener?.("devicechange", onChange);
+    return () => {
+      md?.removeEventListener?.("devicechange", onChange);
+      cleanupAudioMeter();
+    };
+  }, [refreshMicDevices, cleanupAudioMeter]);
+
   // 1. Audio Recording with MediaRecorder + Real-Time Browser Speech Recognition (Chrome si-LK)
   const toggleListening = async () => {
     if (!isListening) {
@@ -699,7 +812,84 @@ export default function DoctorDashboard() {
           return;
         }
 
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setMicSilentWarning(false);
+        maxMicLevelRef.current = 0;
+        const baseAudioConstraints: MediaTrackConstraints = {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        };
+        const targetMicId = selectedMicId;
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: targetMicId
+              ? { ...baseAudioConstraints, deviceId: { exact: targetMicId } }
+              : baseAudioConstraints,
+          });
+        } catch (constraintErr: any) {
+          if (constraintErr?.name === "OverconstrainedError") {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+          } else {
+            throw constraintErr;
+          }
+        }
+
+        // Refresh device labels now that permission is granted, and avoid dead Bluetooth Hands-Free mics automatically.
+        const rankedMics = await refreshMicDevices();
+        const activeTrack = stream.getAudioTracks()[0];
+        const activeLabel = activeTrack?.label || "";
+        if (
+          !userPickedMicRef.current &&
+          /hands-free|ag audio|stereo mix/i.test(activeLabel) &&
+          rankedMics.length > 0 &&
+          rankedMics[0].score > 0
+        ) {
+          try {
+            stream.getTracks().forEach((t) => t.stop());
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: { ...baseAudioConstraints, deviceId: { exact: rankedMics[0].deviceId } },
+            });
+            setSelectedMicId(rankedMics[0].deviceId);
+          } catch (_) {
+            // If reopening fails, fall back to a fresh default stream.
+            stream = await navigator.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+          }
+        }
+
+        // Attach live audio level meter so the doctor can see microphone input immediately.
+        cleanupAudioMeter();
+        try {
+          const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+          if (AudioCtx) {
+            const audioCtx: AudioContext = new AudioCtx();
+            const source = audioCtx.createMediaStreamSource(stream);
+            const analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 512;
+            source.connect(analyser);
+            const dataArray = new Uint8Array(analyser.fftSize);
+            const startedAt = Date.now();
+            audioContextRef.current = audioCtx;
+            micLevelTimerRef.current = setInterval(() => {
+              analyser.getByteTimeDomainData(dataArray);
+              let peak = 0;
+              for (let i = 0; i < dataArray.length; i++) {
+                const v = Math.abs((dataArray[i] - 128) / 128);
+                if (v > peak) peak = v;
+              }
+              const lvl = Math.min(100, Math.round(peak * 100));
+              setMicLevel(lvl);
+              if (lvl > maxMicLevelRef.current) maxMicLevelRef.current = lvl;
+              if (lvl >= 4) {
+                setMicSilentWarning(false);
+              } else if (Date.now() - startedAt > 4000 && maxMicLevelRef.current < 3) {
+                setMicSilentWarning(true);
+              }
+            }, 120);
+          }
+        } catch (_) {
+          // Non-fatal; recording still works without the volume meter.
+        }
         const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
           ? "audio/webm;codecs=opus"
           : MediaRecorder.isTypeSupported("audio/webm")
@@ -709,6 +899,8 @@ export default function DoctorDashboard() {
         const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
         audioChunksRef.current = [];
         capturedLiveTextRef.current = "";
+        liveBackendTextRef.current = "";
+        setTranscript(""); // clear old/sample text so only the new recording is shown
 
         recorder.ondataavailable = (e) => {
           if (e.data && e.data.size > 0) {
@@ -749,7 +941,7 @@ export default function DoctorDashboard() {
             };
 
             recognizer.onerror = (e: any) => {
-              console.warn("Real-time browser speech recognition error, will use Whisper backend:", e);
+              console.warn("Browser speech recognition error (" + (e?.error || "unknown") + "), will use Whisper backend after you stop recording.");
             };
 
             recognizer.start();
@@ -761,7 +953,15 @@ export default function DoctorDashboard() {
 
         recorder.onstop = async () => {
           stream.getTracks().forEach((track) => track.stop());
+          cleanupAudioMeter();
           clearInterval(recordingTimerRef.current);
+          clearInterval(liveWhisperTimerRef.current);
+          if (liveWhisperAbortRef.current) {
+            try {
+              liveWhisperAbortRef.current.abort();
+            } catch (_) {}
+            liveWhisperAbortRef.current = null;
+          }
           setRecordingSeconds(0);
 
           if (speechRecognitionRef.current) {
@@ -787,6 +987,45 @@ export default function DoctorDashboard() {
         };
 
         recorder.start(250);
+
+        // Live transcript fallback: the browser's speech API often fails (esp. Sinhala), so every
+        // few seconds send the audio recorded so far to Whisper and show the text while recording.
+        liveWhisperBusyRef.current = false;
+        clearInterval(liveWhisperTimerRef.current);
+        liveWhisperTimerRef.current = setInterval(async () => {
+          if (liveWhisperBusyRef.current || capturedLiveTextRef.current.trim()) return;
+          if (recorder.state !== "recording" || audioChunksRef.current.length < 6) return;
+          liveWhisperBusyRef.current = true;
+          const controller = new AbortController();
+          liveWhisperAbortRef.current = controller;
+          try {
+            const partial = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+            const fd = new FormData();
+            fd.append("audio", partial, "live_partial.webm");
+            fd.append("language", consultationLanguage);
+            fd.append("transcribe_only", "1");
+            const r = await fetch(`${apiBaseUrl()}/api/consultation/analyze-voice/`, {
+              method: "POST",
+              body: fd,
+              signal: controller.signal,
+            });
+            const j = await r.json();
+            if (j?.transcript && recorder.state === "recording" && !capturedLiveTextRef.current.trim()) {
+              liveBackendTextRef.current = j.transcript;
+              setTranscript(j.transcript);
+              setMicSilentWarning(false);
+            } else if (j?.silent === true && maxMicLevelRef.current < 3 && recorder.state === "recording") {
+              setMicSilentWarning(true);
+            }
+          } catch (_) {
+            // ignore abort/network hiccups; the final pass runs when recording stops
+          } finally {
+            if (liveWhisperAbortRef.current === controller) {
+              liveWhisperAbortRef.current = null;
+            }
+            liveWhisperBusyRef.current = false;
+          }
+        }, 3000);
         setMediaRecorder(recorder);
         setIsListening(true);
         setRecordingSeconds(0);
@@ -798,6 +1037,14 @@ export default function DoctorDashboard() {
         alert("Microphone access was denied or is unavailable. Please allow mic permissions or upload an audio file.");
       }
     } else {
+      cleanupAudioMeter();
+      clearInterval(liveWhisperTimerRef.current);
+      if (liveWhisperAbortRef.current) {
+        try {
+          liveWhisperAbortRef.current.abort();
+        } catch (_) {}
+        liveWhisperAbortRef.current = null;
+      }
       if (speechRecognitionRef.current) {
         try {
           speechRecognitionRef.current.stop();
@@ -834,6 +1081,11 @@ export default function DoctorDashboard() {
       });
 
       const data = await res.json();
+
+      if (data?.status === "warning" && liveBackendTextRef.current.trim().length > 3) {
+        await handleAnalyzeVoiceConsultationWithText(liveBackendTextRef.current.trim());
+        return;
+      }
 
       if (data && (data.status === "success" || data.status === "warning" || data.payload)) {
         if (data.payload?.transcript_summary) {
@@ -1584,6 +1836,38 @@ export default function DoctorDashboard() {
               </button>
             </div>
 
+            {/* Microphone Input Selector */}
+            <div className="mb-4 flex items-center justify-center gap-2">
+              <label
+                htmlFor="consultation-mic-select"
+                className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-500"
+              >
+                <Mic className="w-3.5 h-3.5 text-purple-600" />
+                Mic:
+              </label>
+              <select
+                id="consultation-mic-select"
+                value={selectedMicId}
+                disabled={isListening || isWhisperTranscribing}
+                onChange={(e) => {
+                  userPickedMicRef.current = true;
+                  setSelectedMicId(e.target.value);
+                  setMicSilentWarning(false);
+                }}
+                className="max-w-xs truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-100 disabled:opacity-60"
+              >
+                {micDevices.length > 0 ? (
+                  micDevices.map((mic) => (
+                    <option key={mic.deviceId} value={mic.deviceId}>
+                      {mic.label}
+                    </option>
+                  ))
+                ) : (
+                  <option value="">System Default Microphone</option>
+                )}
+              </select>
+            </div>
+
             {/* Central Animated Mic Button & Recording Controls */}
             <div className="relative mb-5 flex flex-col items-center">
               {isListening && (
@@ -1626,12 +1910,27 @@ export default function DoctorDashboard() {
               </button>
 
               {/* Status Indicator under Mic */}
-              <div className="mt-3 flex items-center gap-2">
+              <div className="mt-3 flex flex-col items-center gap-2">
                 {isListening ? (
-                  <span className="text-xs font-bold text-rose-600 flex items-center gap-1.5 animate-pulse">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
-                    Recording live consultation audio... Click mic to stop & transcribe with Whisper
-                  </span>
+                  <>
+                    <span className="text-xs font-bold text-rose-600 flex items-center gap-1.5 animate-pulse">
+                      <span className="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
+                      Recording live consultation audio... Click mic to stop &amp; transcribe
+                    </span>
+                    <div className="w-48 h-2 bg-slate-200 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-100 ${
+                          micLevel >= 3 ? "bg-emerald-500" : "bg-slate-400"
+                        }`}
+                        style={{ width: `${Math.min(100, micLevel * 2.5)}%` }}
+                      />
+                    </div>
+                    {micSilentWarning && (
+                      <div className="max-w-md rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-center text-[11px] font-semibold text-amber-800">
+                        No sound detected on this microphone. Stop recording and choose &apos;Microphone (Realtek...)&apos; or &apos;Mic in&apos; in the Mic dropdown above (or disconnect Bluetooth Hands-Free).
+                      </div>
+                    )}
+                  </>
                 ) : isWhisperTranscribing ? (
                   <span className="text-xs font-bold text-purple-600 flex items-center gap-1.5">
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -1720,6 +2019,55 @@ export default function DoctorDashboard() {
               </div>
             </div>
 
+            {/* MOBILE VITALS & EXPOSURE ALERTS STRIP */}
+            {mobileTriageQueue.length > 0 && (
+              <div className="w-full mt-4 bg-amber-50/90 border border-amber-200 rounded-2xl p-3.5 text-left space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                    <ShieldAlert className="w-4 h-4 text-amber-600" />
+                    Incoming Mobile Vitals &amp; Contact Exposure Alerts ({mobileTriageQueue.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const top = mobileTriageQueue[0];
+                      setDoctorVitals((prev) => ({
+                        ...prev,
+                        heart_rate: top.heart_rate_bpm ? String(top.heart_rate_bpm) : prev.heart_rate,
+                        temperature: top.body_temp_c ? String(top.body_temp_c) : prev.temperature,
+                        blood_pressure:
+                          top.bp_systolic && top.bp_diastolic
+                            ? `${top.bp_systolic}/${top.bp_diastolic}`
+                            : prev.blood_pressure,
+                        spo2: top.spo2_percent ? String(top.spo2_percent) : prev.spo2,
+                      }));
+                    }}
+                    className="text-[11px] font-bold text-amber-800 underline cursor-pointer"
+                  >
+                    Load Latest Vitals
+                  </button>
+                </div>
+                {mobileTriageQueue.slice(0, 2).map((item) => (
+                  <div key={item.id} className="bg-white/90 border border-amber-100 rounded-xl px-3 py-2 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <strong className="text-slate-900">{item.patient_username}</strong>{" "}
+                      <span className="text-slate-500">
+                        (HR: {item.heart_rate_bpm ?? "--"} BPM · Temp: {item.body_temp_c ?? "--"}°C · BP: {item.bp_systolic ?? "--"}/{item.bp_diastolic ?? "--"})
+                      </span>
+                      {item.exposure_alerts?.length > 0 && (
+                        <div className="text-rose-700 font-semibold mt-0.5">
+                          ⚠ {item.exposure_alerts[0].message}
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                      {item.urgency_level}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* AI DIAGNOSTIC & CLINICAL INTELLIGENCE RESULTS CARD */}
             {aiAnalysis && (() => {
               const activeDiagnosis = selectedCondition || aiAnalysis.primary_diagnosis;
@@ -1749,6 +2097,28 @@ export default function DoctorDashboard() {
                       <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-2.5 py-0.5 rounded-md">
                         Auto-Selected: {activeDiagnosis?.condition_label}
                       </span>
+                    )}
+                    {isValidCondition && (
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={infectiousDays}
+                          onChange={(e) => setInfectiousDays(Number(e.target.value))}
+                          className="text-[11px] border border-purple-200 rounded-lg px-1.5 py-1 bg-white text-slate-700"
+                        >
+                          <option value={2}>2d</option>
+                          <option value={3}>3d</option>
+                          <option value={5}>5d</option>
+                          <option value={7}>7d</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={confirmingExposure}
+                          onClick={() => handleConfirmInfectiousCase(activeDiagnosis.condition_label)}
+                          className="text-[11px] font-bold bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg cursor-pointer disabled:opacity-60"
+                        >
+                          {confirmingExposure ? "Saving..." : "Confirm Infectious Case"}
+                        </button>
+                      </div>
                     )}
                   </div>
 

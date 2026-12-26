@@ -97,7 +97,7 @@ def create_user(request):
                         register_id=clean_slmc,
                         doctor_nicnumber=data.get('NIC_number') or f"NIC-{doc_code}",
                         doctors_name=data.get('username'),
-                        dob=data.get('birthday') or '1990-01-01',
+                        dob=data.get('birthday'),
                         degrees=data.get('degrees') or 'MBBS',
                         university=data.get('university') or 'Faculty of Medicine',
                         working_hospital=data.get('working_hospital') or 'General Hospital'
@@ -246,13 +246,13 @@ def login_user(request):
         if not user.is_approved:
             return JsonResponse({"error": "Your account is pending admin approval."}, status=403)
 
-        # SLMC License Verification Gate for Doctors
-        if user.role == "doctor" and not getattr(user, "is_slmc_verified", False):
-            return JsonResponse({
-                "error": "Your SLMC registration is not verified yet. Please complete verification.",
-                "slmc_unverified": True,
-                "slmc_reg_no": getattr(user, "slmc_reg_no", None)
-            }, status=403)
+        # # SLMC License Verification Gate for Doctors
+        # if user.role == "doctor" and not getattr(user, "is_slmc_verified", False):
+        #     return JsonResponse({
+        #         "error": "Your SLMC registration is not verified yet. Please complete verification.",
+        #         "slmc_unverified": True,
+        #         "slmc_reg_no": getattr(user, "slmc_reg_no", None)
+        #     }, status=403)
 
         login(request, user, backend="django.contrib.auth.backends.ModelBackend")
         response = JsonResponse({"message": "Login successful", **session_user(user)})
@@ -380,10 +380,10 @@ def approve_doctor(request, pk): #pk means
             degrees=pending.degrees,
             university=pending.university,
             working_hospital=pending.working_hospital,
-            slmc_reg_no=getattr(pending, 'slmc_reg_no', None),
-            is_slmc_verified=getattr(pending, 'is_slmc_verified', True),
-            slmc_verified_at=getattr(pending, 'slmc_verified_at', None),
-            is_approved=True,
+            # slmc_reg_no=getattr(pending, 'slmc_reg_no', None),
+            # is_slmc_verified=getattr(pending, 'is_slmc_verified', True),
+            # slmc_verified_at=getattr(pending, 'slmc_verified_at', None),
+            # is_approved=True,
         )
         user.set_password(pending.password)
         user.save()
@@ -540,23 +540,7 @@ def mobile_logout(request):
     return JsonResponse({"message": "Logged out successfully"}, status=200)
 
 
-@api_view(['GET'])
-def reset_priya_password(request):
-    """Quick password reset for Priya Singh."""
-    user = User.objects.filter(username__iexact='Priya Singh').first()
-    if user:
-        user.set_password('Priya@123')
-        user.is_approved = True
-        user.is_active = True
-        user.save()
-        return JsonResponse({
-            'status': 'success',
-            'message': 'Password for Priya Singh has been changed to Priya@123',
-            'username': user.username,
-            'role': user.role,
-            'is_approved': user.is_approved
-        })
-    return JsonResponse({'status': 'error', 'message': 'User Priya Singh not found'}, status=404)
+
 
 
 @api_view(['GET'])

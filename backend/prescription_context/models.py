@@ -67,3 +67,32 @@ class PrescriptionContextDiagnosisconfirmation(models.Model):
 
     class Meta:
         db_table = 'prescription_context_diagnosisconfirmation'
+
+
+class PrescriptionContextIssuedprescription(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    diagnosis = models.CharField(max_length=200)
+    medicines = models.JSONField(default=list)
+    advice = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=10, default='issued')
+    issued_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+    consultation = models.OneToOneField(
+        PrescriptionContextConsultation,
+        models.DO_NOTHING,
+        related_name='issued_prescription',
+    )
+    doctor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        models.DO_NOTHING,
+        related_name='issued_prescriptions',
+    )
+    patient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        models.DO_NOTHING,
+        related_name='received_prescriptions',
+    )
+
+    class Meta:
+        managed = False
+        db_table = 'prescription_context_issuedprescription'

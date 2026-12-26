@@ -8,12 +8,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 def build_database_config(config, base_dir):
     backend = config('DATABASE_BACKEND', default='').strip().lower()
-    if backend == 'sqlite':
-        # Local data remains available only when deliberately selected.
-        return {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': base_dir / 'db.sqlite3',
-        }
+    
     if backend != 'postgresql':
         raise ImproperlyConfigured(
             'Set DATABASE_BACKEND=postgresql in backend/.env for Supabase. '

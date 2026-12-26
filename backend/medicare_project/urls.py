@@ -15,7 +15,16 @@ from accounts.views import (
     verify_slmc_registration_api
 )
 from taskcreate.views import create_task, health_check, get_tasks, delete_task
+from triage.views import submit_triage, doctor_triage_queue, mark_triage_reviewed, analyze_ppg_video
+from exposure_ml.views import (
+    exposure_consent,
+    exposure_locations,
+    exposure_analyses,
+    confirm_diagnosis,
+    exposure_hotspots,
+)
 from model.api_views import analyze_voice_consultation_api, rank_medicines_api, rag_recommend_medicines_api
+from prescription_context.issued_views import patient_prescriptions_api
 from accounts.family_views import (
     save_family_profile_api,
     get_family_tree_api,
@@ -53,6 +62,7 @@ urlpatterns = [
     path("api/appointments/update-status/", update_appointment_status),
     path("api/appointments/cancel/", cancel_appointment),
     path("api/patient/my-appointments/", get_patient_appointments),
+    path("api/patient/my-prescriptions/", patient_prescriptions_api),
 
     # Doctor Live Availability & Queue Management
     path("api/doctor/set-availability/", set_doctor_availability),
@@ -84,5 +94,18 @@ urlpatterns = [
     path("api/prescription/", include("medicine_knowledge.urls")),
     path("api/prescription/", include("prescription_review.urls")),
     path("api/prescription/", include("prescription_drafts.urls")),
+
+    # Mobile 15s PPG Video & AI Triage Endpoints
+    path("api/triage/submit/", submit_triage),
+    path("api/triage/analyze-video/", analyze_ppg_video),
+    path("api/triage/doctor-queue/", doctor_triage_queue),
+    path("api/triage/<int:assessment_id>/review/", mark_triage_reviewed),
+
+    # Mobile Exposure & ML Scoring Endpoints
+    path("api/exposure/consent/", exposure_consent),
+    path("api/exposure/locations/", exposure_locations),
+    path("api/exposure/analyses/", exposure_analyses),
+    path("api/exposure/confirm-diagnosis/", confirm_diagnosis),
+    path("api/exposure/hotspots/", exposure_hotspots),
 ]
 
