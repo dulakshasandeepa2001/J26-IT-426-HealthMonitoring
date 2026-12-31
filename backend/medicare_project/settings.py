@@ -3,20 +3,31 @@ Django settings for medicare_project project.
 """
 
 from pathlib import Path
-from decouple import config
+from decouple import Config, RepositoryEmpty, RepositoryEnv
+import importlib.util
+import os
 import socket
+from medicare_project.database import build_database_config
 
 # -----------------------------------------
 # BASE DIRECTORY
 # -----------------------------------------
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Load this backend's .env explicitly; operating-system variables take priority.
+ENV_FILE = BASE_DIR / '.env'
+config = Config(RepositoryEnv(str(ENV_FILE)) if ENV_FILE.is_file() else RepositoryEmpty())
+
 # -----------------------------------------
 # SECURITY
 # -----------------------------------------
-SECRET_KEY = 'django-insecure-o(j5nzv3qn3cqu-*lgjl4og(5q4i)a*j_yr6rxk0z_&-3e*gpx'
-DEBUG = True
-ALLOWED_HOSTS = ['*', 'localhost', '127.0.0.1']
+SECRET_KEY = config('SECRET_KEY', default='SECRECT_KEY_setting')
+DEBUG = config('DEBUG', default=True, cast=bool)
+_raw_hosts = config('ALLOWED_HOSTS', default='*,localhost,127.0.0.1')
+ALLOWED_HOSTS = [h.strip() for h in _raw_hosts.split(',') if h.strip()]
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if _render_host and _render_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_host)
 
 # -----------------------------------------
 # APPLICATIONS
@@ -32,6 +43,12 @@ INSTALLED_APPS = [
     'corsheaders',
     'accounts',
     'taskcreate',
+    'prescription_context',
+    'prescription_review',
+    'medicine_knowledge',
+    'prescription_drafts',
+    'triage',
+    'exposure_ml',
 ]
 
 # Custom User Model
@@ -42,11 +59,17 @@ AUTH_USER_MODEL = 'accounts.User'
 # -----------------------------------------
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    *(
+        ['whitenoise.middleware.WhiteNoiseMiddleware']
+        if importlib.util.find_spec('whitenoise') is not None
+        else []
+    ),
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'medicare_project.database_availability.DatabaseAvailabilityMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -74,20 +97,10 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'medicare_project.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': config('SUPABASE_DB_NAME', default='postgres'),
-        'USER': config('SUPABASE_DB_USER', default='postgres'),
-        'PASSWORD': config('SUPABASE_DB_PASSWORD', default=''),
-        'HOST': config('SUPABASE_DB_HOST', default='aws-1-ap-southeast-2.pooler.supabase.com'),
-        'PORT': config('SUPABASE_DB_PORT', default='5432'),
-        'OPTIONS': {
-            'sslmode': 'require',
-        },
-    }
-}
-
+# -----------------------------------------
+# DATABASE CONFIGURATION
+# -----------------------------------------
+DATABASES = {'default': build_database_config(config, BASE_DIR)}
 # -----------------------------------------
 # PASSWORD VALIDATION
 # -----------------------------------------
@@ -118,6 +131,7 @@ USE_TZ = True
 # STATIC FILES
 # -----------------------------------------
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # -----------------------------------------
 # DEFAULT AUTO FIELD
@@ -137,20 +151,77 @@ REST_FRAMEWORK = {
 }
 
 # -----------------------------------------
-# CORS & CSRF SETTINGS
+# CORS SETTINGS
 # -----------------------------------------
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
+CORS_ALLOW_ALL_ORIGINS = True
+LOCAL_DEV_PORTS = range(3000, 3010)
+LOCAL_DEV_ORIGINS = [
+    f"http://{host}:{port}"
+    for host in ("localhost", "127.0.0.1")
+    for port in LOCAL_DEV_PORTS
 ]
+
+_extra_frontend_origins = [
+    o.strip().rstrip('/')
+    for o in config('FRONTEND_URLS', default=config('FRONTEND_URL', default='')).split(',')
+    if o.strip()
+]
+
+CORS_ALLOWED_ORIGINS = [
+    *LOCAL_DEV_ORIGINS,
+    *_extra_frontend_origins,
+    "http://localhost:8081",
+    "http://127.0.0.1:8081",
+    "http://localhost:8082",
+    "http://127.0.0.1:8082",
+    "https://yuemlsjtzdpgclgnlogg.supabase.co",
+]
+
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+    r"^http://192\.168\.\d+\.\d+(:\d+)?$",
+    r"^http://10\.\d+\.\d+\.\d+(:\d+)?$",
+    r"^http://172\.(1[6-9]|2\d|3[01])\.\d+\.\d+(:\d+)?$",
+    r"^https://.*\.vercel\.app$",
+    r"^https://.*\.onrender\.com$",
+]
+
+CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
+    *LOCAL_DEV_ORIGINS,
+    *_extra_frontend_origins,
     "http://localhost:3000",
     "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
+    "http://192.168.56.1:3000",
+    "http://192.168.56.1:8000",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://localhost:8081",
+    "http://127.0.0.1:8081",
+    "http://localhost:8082",
+    "http://127.0.0.1:8082",
+    "https://yuemlsjtzdpgclgnlogg.supabase.co",
+    "https://*.vercel.app",
+    "https://*.onrender.com",
 ]
+if _render_host:
+    CSRF_TRUSTED_ORIGINS.append(f"https://{_render_host}")
 
-CORS_ALLOW_CREDENTIALS = True
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'None' if not DEBUG else 'Lax'
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SAMESITE = 'None' if not DEBUG else 'Lax'
+CSRF_COOKIE_SECURE = not DEBUG
+
+# Component 1 worker receiver. Keep its key in backend/.env, never in the frontend.
+# An existing active approved admin account can be the service identity; no staff
+# privileges are needed. Empty defaults leave server-to-server ingestion disabled.
+COMPONENT1_API_KEY = config('COMPONENT1_API_KEY', default='')
+COMPONENT1_SERVICE_USER_ID = config('COMPONENT1_SERVICE_USER_ID', default=0, cast=int)
+
+# Optional read-only demonstration of frozen synthetic research fixtures.
+# Never enables real-patient model inputs, training, reviews or publication.
+PRESCRIPTION_EXPERIMENTAL_ML_ENABLED = config('PRESCRIPTION_EXPERIMENTAL_ML_ENABLED', default=False, cast=bool)
+

@@ -1,0 +1,189 @@
+// prescriptionApi.ts
+// All API calls for the Prescription Intelligence feature.
+// Base URL resolves from the shared api.ts helper.
+
+import { apiRequest } from "@/lib/api";
+import type { DemoScenario } from "./analysisData";
+
+export interface RegisteredPatient {
+  id: number;
+  username: string;
+  display_name: string;
+  birthday: string | null;
+  age_years: number | null;
+  dob_status: "valid" | "missing" | "future";
+}
+
+export async function fetchPatients(): Promise<RegisteredPatient[]> {
+  return apiRequest("/api/prescription/patients/");
+}
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export interface PatientContext {
+  id: number;
+  patient: number;
+  date_of_birth: string | null;
+  age_years: number | null;
+  dob_status: "valid" | "missing" | "future";
+  weight: string | null;
+  weight_unit: string | null;
+  allergy_status: string;          // "confirmed" | "unknown" | "none"
+  allergies: string[];
+  medicine_status: string;         // "confirmed" | "unknown" | "none"
+  current_medicines: string[];
+  provenance: Record<string, unknown> & {
+    last_reviewed_consultation?: string;
+    last_reviewed_by?: number;
+    last_reviewed_at?: string;
+  };
+  updated_at: string;
+  updated_by: number;
+}
+
+export type ContextStatus = "confirmed" | "none" | "unknown";
+
+export interface PatientContextReview {
+  allergy_status: ContextStatus;
+  allergies: string[];
+  medicine_status: ContextStatus;
+  current_medicines: string[];
+  reviewed: boolean;
+  expected_updated_at: string | null;
+  history_details?: HistoryDetails;
+  medicine_plans?: CurrentMedicinePlan[];
+}
+
+export interface CurrentMedicinePlan { recorded_text: string; action: "undecided" | "continue" | "change" | "stop"; note: string }
+export interface CurrentMedicinePlanRecord {
+  version: string; details: CurrentMedicinePlan[]; consultation_id: string;
+  reviewed_by: number; reviewed_at: string; status: "proposed_only"; changes_active_history: false;
+}
+
+export interface AllergyIdentity { recorded_text: string; identity: string; reaction: string; reaction_date: string | null; clarification_note: string }
+export interface MedicineIdentity { recorded_text: string; catalogue_id: string; expected_identity_hash: string; schedule: string; clarification_note: string }
+export interface HistoryDetails { allergies: AllergyIdentity[]; medicines: MedicineIdentity[] }
+export interface HistoryIdentityRecord { version: string; details: HistoryDetails; reviewed_by: number; reviewed_at: string; consultation_id: string }
+export interface HistoryIdentityOptions {
+  version: string; allergens: string[];
+  products: { id: string; name: string; strength: string; form: string; route: string; identity_hash: string; aliases: string[] }[];
+}
+export function fetchHistoryIdentityOptions(visit: string): Promise<HistoryIdentityOptions> {
+  return apiRequest(`/api/prescription/consultations/${visit}/history-identities/`);
+}
+
+export async function savePatientContext(
+  consultationId: string, data: PatientContextReview
+): Promise<PatientContext> {
+  return apiRequest(`/api/prescription/consultations/${consultationId}/patient-context/`, {
+    method: "POST", body: JSON.stringify(data),
+  });
+}
+
+export interface DiagnosisConfirmation {
+  id: number;
+  consultation: string;            // UUID
+  doctor: number;
+  condition_code: string;
+  condition_label: string;
+  analysis_reference: string | null;
+  confirmed_at: string;
+}
+
+export interface Consultation {
+  id: string;                      // UUID
+  started_at: string;
+  reason: string;
+  is_demo: boolean;
+  created_at: string;
+  doctor: number;
+  patient: number;
+  patient_name: string;
+  assigned_by: number | null;
+}
+
+export interface ConsultationAnalysis {
+  id: number;
+  consultation: string;
+  imported_by: number;
+  analysis_reference: string;
+  payload: Record<string, unknown>;
+  imported_at: string;
+}
+
+export interface ContextRevision {
+  id: number;
+  consultation: string;
+  context: number;
+  doctor: number;
+  snapshot: Record<string, unknown>;
+  changed_fields: string[];
+  recorded_at: string;
+}
+
+// ─── Patient Context ──────────────────────────────────────────────────────────
+
+export async function fetchPatientContexts(): Promise<PatientContext[]> {
+  return apiRequest("/api/prescription/patient-contexts/");
+}
+
+export async function fetchPatientContextByPatient(patientId: number): Promise<PatientContext | null> {
+  const all: PatientContext[] = await apiRequest(`/api/prescription/patient-contexts/?patient=${patientId}`);
+  return all.length > 0 ? all[0] : null;
+}
+
+// ─── Consultations ────────────────────────────────────────────────────────────
+
+export async function fetchConsultations(): Promise<Consultation[]> {
+  return apiRequest("/api/prescription/consultations/");
+}
+
+export async function fetchConsultationById(id: string): Promise<Consultation> {
+  return apiRequest(`/api/prescription/consultations/${id}/`);
+}
+
+export async function createConsultation(
+  data: { patient: number; reason: string }
+): Promise<Consultation> {
+  return apiRequest("/api/prescription/consultations/", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+// ─── Diagnoses ────────────────────────────────────────────────────────────────
+
+export async function fetchDiagnoses(consultationId?: string): Promise<DiagnosisConfirmation[]> {
+  const query = consultationId ? `?consultation=${consultationId}` : "";
+  return apiRequest(`/api/prescription/diagnoses/${query}`);
+}
+
+export async function createDiagnosis(
+  data: Omit<DiagnosisConfirmation, "id" | "confirmed_at">
+): Promise<DiagnosisConfirmation> {
+  return apiRequest("/api/prescription/diagnoses/", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+// ─── Analyses ────────────────────────────────────────────────────────────────
+
+export async function fetchAnalyses(consultationId?: string): Promise<ConsultationAnalysis[]> {
+  const query = consultationId ? `?consultation=${consultationId}` : "";
+  return apiRequest(`/api/prescription/analyses/${query}`);
+}
+
+export async function loadDemoAnalysis(consultationId: string, scenario: DemoScenario): Promise<ConsultationAnalysis> {
+  return apiRequest(`/api/prescription/consultations/${consultationId}/demo-analysis/`, {
+    method: "POST", body: JSON.stringify({ scenario }),
+  });
+}
+
+// ─── Revisions ────────────────────────────────────────────────────────────────
+
+export async function fetchRevisions(consultationId?: string): Promise<ContextRevision[]> {
+  const query = consultationId ? `?consultation=${consultationId}` : "";
+  return apiRequest(`/api/prescription/revisions/${query}`);
+}
+

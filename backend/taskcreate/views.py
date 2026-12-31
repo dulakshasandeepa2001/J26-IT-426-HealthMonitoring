@@ -1,8 +1,13 @@
 from django.http import JsonResponse
+from django.db import DatabaseError, connection
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from medicare_project.database import database_error_message
 from taskcreate.models import Task
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 @api_view(['POST'])
@@ -57,30 +62,33 @@ def create_task(request):
         )
 
 
-@api_view(['POST'])
+@api_view(['GET', 'POST'])
 def get_tasks(request):
-    """Get all tasks for a specific doctor and date using POST method"""
+    """Get all tasks for a specific doctor and optional date using GET or POST method"""
     try:
-        # Parse JSON body
-        data = json.loads(request.body)
-        
-        doctor_id = data.get('doctor_id')
-        task_date = data.get('task_date')
+        doctor_id = None
+        task_date = None
 
-        print(f"🔍 Fetching tasks for Doctor ID: {doctor_id} on Date: {task_date}")
+        if request.method == 'GET':
+            doctor_id = request.GET.get('doctor_id')
+            task_date = request.GET.get('task_date')
+        else:
+            if request.body:
+                data = json.loads(request.body)
+                doctor_id = data.get('doctor_id')
+                task_date = data.get('task_date')
 
-        # Validate required fields
+        print(f"[Task] Fetching tasks for Doctor ID: {doctor_id} on Date: {task_date}")
+
         if not doctor_id:
             return JsonResponse({'error': 'Doctor ID is required'}, status=400)
-        
-        if not task_date:
-            return JsonResponse({'error': 'Task date is required'}, status=400)
 
         # Query tasks from database
-        tasks = Task.objects.filter(
-            doctor_id=doctor_id,
-            task_date=task_date
-        ).values(
+        query_filters = {'doctor_id': doctor_id}
+        if task_date:
+            query_filters['task_date'] = task_date
+
+        tasks = Task.objects.filter(**query_filters).values(
             'task_id',
             'doctor_id',
             'task_date',
@@ -89,10 +97,11 @@ def get_tasks(request):
             'task_type',
             'start_time',
             'end_time',
-            'priority'
-        ).order_by('start_time')
+            'priority',
+            'is_completed'
+        ).order_by('task_date', 'start_time')
 
-        print(f"✅ Found {len(tasks)} tasks")
+        print(f"[Task] Found {len(tasks)} tasks")
 
         return JsonResponse({
             'success': True,
@@ -105,7 +114,7 @@ def get_tasks(request):
         return JsonResponse({'error': 'Invalid JSON data'}, status=400)
 
     except Exception as e:
-        print(f"❌ Error fetching tasks: {str(e)}")
+        print(f"[Task Error] Error fetching tasks: {str(e)}")
         return JsonResponse(
             {'error': f'Failed to fetch tasks: {str(e)}'},
             status=500
@@ -113,8 +122,19 @@ def get_tasks(request):
 
 @api_view(['GET'])
 def health_check(request):
-    """Simple health check endpoint"""
-    return Response({'status': 'Server is running', 'message': 'Welcome to Medicare API with Supabase!'})
+    """Report the result of a real, read-only database query."""
+    database = {'backend': connection.vendor, 'status': 'connected'}
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+    except DatabaseError as error:
+        message = database_error_message(error)
+        logger.error('Database health check failed (%s): %s', connection.vendor, message)
+        database.update(status='unavailable', message=message)
+        return Response({'status': 'unhealthy', 'database': database}, status=503)
+
+    return Response({'status': 'healthy', 'database': database})
 
 @api_view(['DELETE'])
 def delete_task(request, task_id):
