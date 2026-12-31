@@ -370,6 +370,9 @@ def approve_doctor(request, pk): #pk means
     try:
         pending = PendingDoctor.objects.get(id=pk, status='pending')
 
+        matched_doc = Doctor.objects.filter(doctor_nicnumber=pending.NIC_number).first()
+        doc_id = matched_doc.doctor_id if matched_doc else f"DOC-{pending.id:04d}"
+
         user = User(
             username=pending.username,
             email=pending.email,
