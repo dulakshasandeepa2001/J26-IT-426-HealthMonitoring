@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import { apiRequest } from "@/lib/api";
 import { 
   Sparkles, 
   Activity, 
@@ -37,12 +38,23 @@ const AVAILABLE_SYMPTOMS: SymptomOption[] = [
   { id: "chest_tightness", label: "Chest Tightness / Congestion", category: "Respiratory", severityWeight: 4 },
 ];
 
+interface DiagnosisResult {
+  condition: string;
+  confidence: number;
+  severity: string;
+  specialty: string;
+  reasoning: string;
+  precautions: string[];
+}
+
 export default function SymptomChecker() {
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>(["fever", "dry_cough", "fatigue"]);
   const [durationDays, setDurationDays] = useState<number>(3);
   const [hasChronicCondition, setHasChronicCondition] = useState<boolean>(false);
   const [analyzing, setAnalyzing] = useState<boolean>(false);
   const [hasRunAnalysis, setHasRunAnalysis] = useState<boolean>(true);
+  const [apiDiagnoses, setApiDiagnoses] = useState<DiagnosisResult[] | null>(null);
+  const [analysisSource, setAnalysisSource] = useState<"ml" | "fallback">("fallback");
 
   const toggleSymptom = (id: string) => {
     if (selectedSymptoms.includes(id)) {
@@ -52,12 +64,59 @@ export default function SymptomChecker() {
     }
   };
 
-  const handleRunAnalysis = () => {
+  const handleRunAnalysis = async () => {
     setAnalyzing(true);
-    setTimeout(() => {
+    try {
+      const labels = AVAILABLE_SYMPTOMS.filter((s) => selectedSymptoms.includes(s.id)).map((s) => s.label);
+      const transcript = `Patient reports ${labels.join(", ")} for ${durationDays} days.${hasChronicCondition ? " Patient has chronic health conditions." : ""}`;
+      const res = await apiRequest("/api/consultation/analyze-voice/", {
+        method: "POST",
+        body: JSON.stringify({ transcript }),
+      });
+      const payload = res?.payload;
+      const primary = payload?.primary_diagnosis;
+      if (primary && primary.condition_label && primary.condition_code !== "NO_SPEECH_DETECTED") {
+        const mapped: DiagnosisResult[] = [
+          {
+            condition: primary.condition_label,
+            confidence: Math.round((Number(primary.confidence) || 0.75) * (Number(primary.confidence) <= 1 ? 100 : 1)),
+            severity: primary.severity_level || "Moderate",
+            specialty: "General Physician / Specialist Review",
+            reasoning: primary.clinical_description || payload?.transcript_summary || "Predicted by MediTrack ML disease model.",
+            precautions: Array.isArray(payload?.recommended_precautions) && payload.recommended_precautions.length > 0
+              ? payload.recommended_precautions
+              : ["Consult a registered doctor for clinical confirmation"],
+          },
+          ...(Array.isArray(payload?.differential_diagnoses) ? payload.differential_diagnoses : []).map((d: {
+            condition_label?: string;
+            disease?: string;
+            confidence?: number;
+            probability?: number;
+          }) => {
+            const rawConf = Number(d.confidence ?? d.probability ?? 0.35);
+            return {
+              condition: d.condition_label || d.disease || "Differential Condition",
+              confidence: Math.round(rawConf * (rawConf <= 1 ? 100 : 1)),
+              severity: "Differential Consideration",
+              specialty: "General Practice",
+              reasoning: "Secondary differential predicted from reported symptom vector.",
+              precautions: ["Discuss differential possibilities with your physician"],
+            };
+          }),
+        ];
+        setApiDiagnoses(mapped);
+        setAnalysisSource("ml");
+      } else {
+        setApiDiagnoses(null);
+        setAnalysisSource("fallback");
+      }
+    } catch {
+      setApiDiagnoses(null);
+      setAnalysisSource("fallback");
+    } finally {
       setAnalyzing(false);
       setHasRunAnalysis(true);
-    }, 600);
+    }
   };
 
   // Calculate practical diagnostic confidence for research
@@ -128,7 +187,7 @@ export default function SymptomChecker() {
     ];
   };
 
-  const diagnoses = calculateDiagnoses();
+  const diagnoses = apiDiagnoses && apiDiagnoses.length > 0 ? apiDiagnoses : calculateDiagnoses();
   const primaryDiag = diagnoses[0];
 
   return (
@@ -145,7 +204,9 @@ export default function SymptomChecker() {
                 Clinical Research Module
               </span>
               <span className="text-xs text-slate-500">•</span>
-              <span className="text-xs text-slate-400 font-mono">CDSS-Engine v2.4</span>
+              <span className="text-xs text-slate-400 font-mono">
+                {analysisSource === "ml" ? "ML Model Live" : "CDSS-Engine v2.4"}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mt-1.5">
               AI Symptom & Diagnostic Decision Support
@@ -163,10 +224,10 @@ export default function SymptomChecker() {
               Patient Portal
             </Link>
             <Link
-              href="/patient/doctor-matching"
+              href="/patient/dashboard"
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-bold shadow-lg shadow-cyan-500/20 hover:scale-[1.02] transition-all"
             >
-              Find Specialist
+              Book Specialist
             </Link>
           </div>
         </div>

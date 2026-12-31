@@ -4,6 +4,8 @@ Django settings for medicare_project project.
 
 from pathlib import Path
 from decouple import Config, RepositoryEmpty, RepositoryEnv
+import importlib.util
+import os
 import socket
 from medicare_project.database import build_database_config
 
@@ -19,9 +21,13 @@ config = Config(RepositoryEnv(str(ENV_FILE)) if ENV_FILE.is_file() else Reposito
 # -----------------------------------------
 # SECURITY
 # -----------------------------------------
-SECRET_KEY = 'SECRECT_KEY_setting'
-DEBUG = True
-ALLOWED_HOSTS = ['*', 'localhost', '127.0.0.1']
+SECRET_KEY = config('SECRET_KEY', default='SECRECT_KEY_setting')
+DEBUG = config('DEBUG', default=True, cast=bool)
+_raw_hosts = config('ALLOWED_HOSTS', default='*,localhost,127.0.0.1')
+ALLOWED_HOSTS = [h.strip() for h in _raw_hosts.split(',') if h.strip()]
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if _render_host and _render_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_host)
 
 # -----------------------------------------
 # APPLICATIONS
@@ -53,6 +59,11 @@ AUTH_USER_MODEL = 'accounts.User'
 # -----------------------------------------
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    *(
+        ['whitenoise.middleware.WhiteNoiseMiddleware']
+        if importlib.util.find_spec('whitenoise') is not None
+        else []
+    ),
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -120,6 +131,7 @@ USE_TZ = True
 # STATIC FILES
 # -----------------------------------------
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # -----------------------------------------
 # DEFAULT AUTO FIELD
@@ -149,8 +161,15 @@ LOCAL_DEV_ORIGINS = [
     for port in LOCAL_DEV_PORTS
 ]
 
+_extra_frontend_origins = [
+    o.strip().rstrip('/')
+    for o in config('FRONTEND_URLS', default=config('FRONTEND_URL', default='')).split(',')
+    if o.strip()
+]
+
 CORS_ALLOWED_ORIGINS = [
     *LOCAL_DEV_ORIGINS,
+    *_extra_frontend_origins,
     "http://localhost:8081",
     "http://127.0.0.1:8081",
     "http://localhost:8082",
@@ -163,12 +182,15 @@ CORS_ALLOWED_ORIGIN_REGEXES = [
     r"^http://192\.168\.\d+\.\d+(:\d+)?$",
     r"^http://10\.\d+\.\d+\.\d+(:\d+)?$",
     r"^http://172\.(1[6-9]|2\d|3[01])\.\d+\.\d+(:\d+)?$",
+    r"^https://.*\.vercel\.app$",
+    r"^https://.*\.onrender\.com$",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
 
 CSRF_TRUSTED_ORIGINS = [
     *LOCAL_DEV_ORIGINS,
+    *_extra_frontend_origins,
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     "http://192.168.56.1:3000",
@@ -180,10 +202,18 @@ CSRF_TRUSTED_ORIGINS = [
     "http://localhost:8082",
     "http://127.0.0.1:8082",
     "https://yuemlsjtzdpgclgnlogg.supabase.co",
+    "https://*.vercel.app",
+    "https://*.onrender.com",
 ]
+if _render_host:
+    CSRF_TRUSTED_ORIGINS.append(f"https://{_render_host}")
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'None' if not DEBUG else 'Lax'
-SESSION_COOKIE_SECURE = False
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SAMESITE = 'None' if not DEBUG else 'Lax'
+CSRF_COOKIE_SECURE = not DEBUG
 
 # Component 1 worker receiver. Keep its key in backend/.env, never in the frontend.
 # An existing active approved admin account can be the service identity; no staff

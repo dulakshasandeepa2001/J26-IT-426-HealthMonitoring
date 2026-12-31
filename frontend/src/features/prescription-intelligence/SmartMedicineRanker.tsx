@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { apiBaseUrl } from "@/lib/api";
 import { 
   Sparkles, CheckCircle, Plus, Star, Award, ShieldAlert, 
   RefreshCw, TrendingUp, ChevronRight, Stethoscope, AlertCircle,
@@ -90,7 +91,7 @@ export function SmartMedicineRanker({
         params.append("patient_id", String(patientId));
       }
 
-      const res = await fetch(`http://127.0.0.1:8000/api/consultation/rank-medicines/?${params.toString()}`);
+      const res = await fetch(`${apiBaseUrl()}/api/consultation/rank-medicines/?${params.toString()}`);
       if (!res.ok) {
         throw new Error(`API returned HTTP ${res.status}`);
       }

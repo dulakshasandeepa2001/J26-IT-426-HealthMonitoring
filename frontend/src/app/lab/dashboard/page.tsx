@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { logoutUser } from "@/lib/api";
+import { apiRequest, logoutUser } from "@/lib/api";
 import {
   FlaskConical,
   Activity,
@@ -193,6 +193,54 @@ export default function LabDashboard() {
         // Fallback to initial
       }
     }
+
+    // Fetch live lab records from Django backend
+    apiRequest("/api/lab/records/")
+      .then((res) => {
+        const rows = Array.isArray(res?.lab_records) ? res.lab_records : [];
+        if (rows.length > 0) {
+          const mapped: TestRecord[] = rows.map((r: {
+            id: number;
+            patient_name?: string;
+            patient_nic?: string;
+            test_name?: string;
+            test_date?: string;
+            metrics?: Record<string, unknown>;
+            clinical_flags?: string[];
+            lab_name?: string;
+            verified_by?: string;
+          }) => ({
+            id: `DB-${r.id}`,
+            patientName: r.patient_name || "Registered Patient",
+            patientNIC: r.patient_nic || "N/A",
+            patientAge: 30,
+            patientGender: "Male",
+            testName: r.test_name || "Clinical Laboratory Panel",
+            category: "Hematology",
+            doctorName: r.verified_by || "Lab Officer",
+            sampleCollectedDate: r.test_date || new Date().toISOString().slice(0, 10),
+            priority: "Routine",
+            status: "Completed",
+            results: Object.entries(r.metrics || {}).map(([k, v]) => ({
+              parameter: k,
+              value: String(v),
+              unit: "",
+              referenceRange: "Clinical Ref",
+              flag: "Normal" as const,
+            })),
+            technicianNotes: (r.clinical_flags || []).join(" | ") || `Synced from ${r.lab_name || "MediTrack Lab"}`,
+          }));
+          setTestRecords((prev) => {
+            const existingIds = new Set(mapped.map((m) => m.id));
+            const merged = [...mapped, ...prev.filter((p) => !existingIds.has(p.id))];
+            localStorage.setItem("meditrack_lab_records", JSON.stringify(merged));
+            return merged;
+          });
+        }
+      })
+      .catch(() => {
+        // Keep local records if backend is temporarily unreachable
+      });
   }, []);
 
   const saveRecordsToStorage = (updated: TestRecord[]) => {
@@ -209,11 +257,11 @@ export default function LabDashboard() {
     }
   };
 
-  const handleCreateTest = (e: React.FormEvent) => {
+  const handleCreateTest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPatientName || !newPatientNIC || !newTestName) return;
 
-    const newId = `LAB-2026-${String(testRecords.length + 81).padStart(3, "0")}`;
+    let newId = `LAB-2026-${String(testRecords.length + 81).padStart(3, "0")}`;
     const nowStr = new Date().toLocaleString("en-US", {
       year: "numeric",
       month: "2-digit",
@@ -222,6 +270,27 @@ export default function LabDashboard() {
       minute: "2-digit",
       hour12: true
     });
+
+    try {
+      const apiRes = await apiRequest("/api/lab/records/add/", {
+        method: "POST",
+        body: JSON.stringify({
+          patient_name: newPatientName,
+          patient_nic: newPatientNIC,
+          test_name: newTestName,
+          test_date: new Date().toISOString().slice(0, 10),
+          metrics: { priority: newPriority, status: newStatus, category: newCategory },
+          clinical_flags: newNotes ? [newNotes] : [`${newPriority} priority (${newStatus})`],
+          lab_name: user?.lab_name || "MediTrack Central Lab",
+          verified_by: newDoctorName || user?.username || "Lab Officer",
+        }),
+      });
+      if (apiRes?.record_id) {
+        newId = `DB-${apiRes.record_id}`;
+      }
+    } catch {
+      // Fall back to local persistence if backend is unreachable
+    }
 
     const newRecord: TestRecord = {
       id: newId,

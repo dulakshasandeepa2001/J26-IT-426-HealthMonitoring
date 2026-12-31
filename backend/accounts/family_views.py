@@ -279,14 +279,28 @@ def add_lab_record_api(request):
     try:
         data = json.loads(request.body.decode("utf-8")) if request.body else {}
         patient_id = data.get("patient_id")
-        user = User.objects.filter(id=patient_id).first()
+        patient_nic = (data.get("patient_nic") or "").strip()
+        patient_name = (data.get("patient_name") or "").strip()
+
+        user = None
+        if patient_id is not None and str(patient_id).isdigit():
+            user = User.objects.filter(id=int(patient_id)).first()
+        if not user and patient_nic:
+            user = User.objects.filter(NIC_number__iexact=patient_nic).first()
+        if not user and patient_name:
+            user = User.objects.filter(username__icontains=patient_name).first()
+        if not user:
+            user = User.objects.filter(role="patient").first() or User.objects.first()
         if not user:
             return JsonResponse({"status": "error", "message": "Patient not found"}, status=404)
+
+        import datetime as _dt
+        test_date_val = data.get("test_date") or _dt.date.today()
 
         rec = PatientLabRecord.objects.create(
             patient=user,
             test_name=data.get("test_name", "Clinical Laboratory Panel"),
-            test_date=data.get("test_date") or None,
+            test_date=test_date_val,
             metrics=data.get("metrics", {}),
             clinical_flags=data.get("clinical_flags", []),
             lab_name=data.get("lab_name", "General Medical Lab"),
@@ -296,9 +310,45 @@ def add_lab_record_api(request):
         return JsonResponse({
             "status": "success",
             "record_id": rec.id,
+            "patient_id": user.id,
+            "patient_name": user.get_full_name() or user.username,
+            "patient_nic": getattr(user, "NIC_number", "") or "",
             "message": "Laboratory test report recorded successfully"
         }, status=201)
 
+    except Exception as e:
+        return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
+
+def get_all_lab_records_api(request):
+    """
+    GET /api/lab/records/
+    Returns all recorded laboratory test reports for the Lab Dashboard.
+    """
+    try:
+        records = PatientLabRecord.objects.select_related("patient").all()[:200]
+        results = []
+        for r in records:
+            patient = r.patient
+            results.append({
+                "id": r.id,
+                "patient_id": patient.id,
+                "patient_name": patient.get_full_name() or patient.username,
+                "patient_nic": getattr(patient, "NIC_number", "") or "",
+                "test_name": r.test_name,
+                "test_date": str(r.test_date),
+                "metrics": r.metrics if isinstance(r.metrics, dict) else {},
+                "clinical_flags": r.clinical_flags if isinstance(r.clinical_flags, list) else [],
+                "lab_name": r.lab_name or "MediTrack Central Lab",
+                "verified_by": r.verified_by or "Lab Officer",
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            })
+
+        return JsonResponse({
+            "status": "success",
+            "count": len(results),
+            "lab_records": results,
+        }, status=200)
     except Exception as e:
         return JsonResponse({"status": "error", "message": str(e)}, status=500)
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import { apiRequest } from "@/lib/api";
 import { 
   Radio, 
   TrendingUp, 
@@ -54,7 +55,49 @@ const REGIONAL_DISTRIBUTION = [
 ];
 
 export default function OutbreakRadar() {
-  const [selectedDisease, setSelectedDisease] = useState<string>("Seasonal Influenza (H3N2/Flu A)");
+  const [outbreakMetrics, setOutbreakMetrics] = useState<OutbreakMetric[]>(OUTBREAK_METRICS);
+  const [selectedDisease, setSelectedDisease] = useState<string>(OUTBREAK_METRICS[0].disease);
+  const [liveSynced, setLiveSynced] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/api/exposure/hotspots/?lat=6.9147&lon=79.8617&radius_km=50")
+      .then((res) => {
+        if (!active) return;
+        const hotspots = Array.isArray(res?.hotspots) ? res.hotspots : [];
+        setLiveSynced(true);
+        if (hotspots.length > 0) {
+          const grouped = new Map<string, { cases: number; maxRisk: number }>();
+          for (const h of hotspots) {
+            const label = String(h.disease_code || "infectious_cluster")
+              .replace(/_/g, " ")
+              .replace(/\b\w/g, (c) => c.toUpperCase());
+            const prev = grouped.get(label) || { cases: 0, maxRisk: 0 };
+            grouped.set(label, {
+              cases: prev.cases + (Number(h.case_count ?? h.count ?? 1) || 1),
+              maxRisk: Math.max(prev.maxRisk, Number(h.risk_score ?? 0.5) || 0.5),
+            });
+          }
+          const liveCards: OutbreakMetric[] = Array.from(grouped.entries()).map(([disease, info]) => ({
+            disease,
+            activeCases: info.cases,
+            weeklyChange: Math.round(info.maxRisk * 20),
+            riskLevel: info.maxRisk >= 0.75 ? "Critical" : info.maxRisk >= 0.5 ? "High" : "Moderate",
+            topDistrict: "Active GPS Hotspot Zone",
+            contagionIndex: `Risk ${(info.maxRisk * 100).toFixed(0)}%`,
+          }));
+          const merged = [...liveCards, ...OUTBREAK_METRICS].slice(0, 4);
+          setOutbreakMetrics(merged);
+          setSelectedDisease(merged[0].disease);
+        }
+      })
+      .catch(() => {
+        if (active) setLiveSynced(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const getRiskBadge = (level: string) => {
     switch (level) {
@@ -84,7 +127,9 @@ export default function OutbreakRadar() {
                 <span>Epidemiological Research & Surveillance</span>
               </span>
               <span className="text-xs text-slate-500">•</span>
-              <span className="text-xs text-slate-400 font-mono">Outbreak Radar v1.8</span>
+              <span className="text-xs text-slate-400 font-mono">
+                {liveSynced ? "Live Surveillance Connected" : "Outbreak Radar v1.8"}
+              </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight mt-1.5">
               Disease Trend & Regional Outbreak Surveillance
@@ -106,7 +151,7 @@ export default function OutbreakRadar() {
 
         {/* 4 Disease Metric Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {OUTBREAK_METRICS.map((item, idx) => (
+          {outbreakMetrics.map((item, idx) => (
             <div
               key={idx}
               onClick={() => setSelectedDisease(item.disease)}

@@ -532,12 +532,169 @@ def mobile_logout(request):
     return JsonResponse({"message": "Logged out successfully"}, status=200)
 
 
-
-
 @api_view(['POST'])
-def mobile_logout(request):
-    """Handle mobile session logout."""
-    return JsonResponse({"message": "Logged out successfully"}, status=200)
+def password_reset_api(request):
+    """
+    POST /password-reset/
+    Initiates a password reset for a user identified by email, phone, or username.
+    Optionally completes reset if `reset_token` and `new_password` are provided.
+    """
+    from django.contrib.auth.tokens import default_token_generator
+    from django.db.models import Q
+
+    try:
+        data = request.data if hasattr(request, 'data') and request.data else json.loads(request.body or '{}')
+    except Exception:
+        return JsonResponse({"error": "Invalid JSON payload"}, status=400)
+
+    identifier = str(data.get("identifier") or data.get("email") or data.get("phone") or "").strip()
+    if not identifier:
+        return JsonResponse({"error": "Email, phone, or username is required."}, status=400)
+
+    user = User.objects.filter(
+        Q(email__iexact=identifier) | Q(phone=identifier) | Q(username__iexact=identifier)
+    ).first()
+
+    reset_token = str(data.get("reset_token") or "").strip()
+    new_password = str(data.get("new_password") or "").strip()
+
+    if reset_token and new_password:
+        if not user or not default_token_generator.check_token(user, reset_token):
+            return JsonResponse({"error": "Invalid or expired reset token."}, status=400)
+        if len(new_password) < 6:
+            return JsonResponse({"error": "Password must be at least 6 characters."}, status=400)
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+        return JsonResponse({"message": "Password has been reset successfully."}, status=200)
+
+    if user:
+        token = default_token_generator.make_token(user)
+        print(f"[Password Reset] User '{user.username}' (id={user.id}) reset token: {token}", flush=True)
+
+    return JsonResponse(
+        {
+            "message": "If an account matches those details, password reset instructions have been sent.",
+        },
+        status=200,
+    )
+
+
+def _resolve_patient_user(request):
+    """Resolve authenticated user from Django session or mobile Bearer token."""
+    user = getattr(request, 'user', None)
+    if user is not None and getattr(user, 'is_authenticated', False):
+        return user
+
+    auth_header = request.headers.get('Authorization', '')
+    if auth_header.startswith('Bearer '):
+        token = auth_header.split('Bearer ', 1)[1].strip()
+        parts = token.split('_')
+        if len(parts) >= 2 and parts[0] == 'meditrack':
+            try:
+                uid = int(parts[1])
+                return User.objects.filter(id=uid).first()
+            except Exception:
+                return None
+    return None
+
+
+def _get_recovery_db():
+    import os
+    import sqlite3
+    db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'recovery_sync.sqlite3')
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS patient_recovery_sync (
+            patient_id INTEGER PRIMARY KEY,
+            check_ins_json TEXT NOT NULL DEFAULT '[]',
+            taken_doses_json TEXT NOT NULL DEFAULT '{}',
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    conn.commit()
+    return conn
+
+
+@api_view(['GET', 'POST', 'PUT'])
+def patient_recovery_sync_api(request):
+    """
+    GET /api/patient/recovery-sync/ — Load synced recovery check-ins and dose adherence.
+    POST/PUT /api/patient/recovery-sync/ — Persist recovery check-ins and dose adherence.
+    """
+    user = _resolve_patient_user(request)
+    if not user:
+        return JsonResponse({"error": "Authentication required"}, status=401)
+
+    conn = _get_recovery_db()
+    try:
+        if request.method == 'GET':
+            row = conn.execute(
+                "SELECT check_ins_json, taken_doses_json, updated_at FROM patient_recovery_sync WHERE patient_id = ?",
+                (user.id,),
+            ).fetchone()
+            if not row:
+                return JsonResponse(
+                    {"check_ins": [], "taken_doses": {}, "updated_at": None},
+                    status=200,
+                )
+            return JsonResponse(
+                {
+                    "check_ins": json.loads(row[0] or "[]"),
+                    "taken_doses": json.loads(row[1] or "{}"),
+                    "updated_at": row[2],
+                },
+                status=200,
+            )
+
+        try:
+            data = request.data if hasattr(request, 'data') and request.data else json.loads(request.body or '{}')
+        except Exception:
+            return JsonResponse({"error": "Invalid JSON payload"}, status=400)
+
+        row = conn.execute(
+            "SELECT check_ins_json, taken_doses_json FROM patient_recovery_sync WHERE patient_id = ?",
+            (user.id,),
+        ).fetchone()
+        existing_check_ins = json.loads(row[0]) if row and row[0] else []
+        existing_doses = json.loads(row[1]) if row and row[1] else {}
+
+        check_ins = data.get("check_ins", existing_check_ins)
+        incoming_doses = data.get("taken_doses")
+        if incoming_doses is not None:
+            if not isinstance(incoming_doses, dict):
+                return JsonResponse({"error": "taken_doses must be an object"}, status=400)
+            taken_doses = {**existing_doses, **incoming_doses}
+        else:
+            taken_doses = existing_doses
+        if not isinstance(check_ins, list):
+            return JsonResponse({"error": "check_ins must be a list"}, status=400)
+
+        now_iso = timezone.now().isoformat()
+        conn.execute(
+            """
+            INSERT INTO patient_recovery_sync (patient_id, check_ins_json, taken_doses_json, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(patient_id) DO UPDATE SET
+                check_ins_json = excluded.check_ins_json,
+                taken_doses_json = excluded.taken_doses_json,
+                updated_at = excluded.updated_at
+            """,
+            (user.id, json.dumps(check_ins[:120]), json.dumps(taken_doses), now_iso),
+        )
+        conn.commit()
+        return JsonResponse(
+            {
+                "status": "success",
+                "check_ins": check_ins[:120],
+                "taken_doses": taken_doses,
+                "updated_at": now_iso,
+            },
+            status=200,
+        )
+    finally:
+        conn.close()
 
 
 

@@ -12,7 +12,8 @@ from accounts.views import (
     get_doctor_queue, update_appointment_status, cancel_appointment,
     get_patient_appointments,
     medical_officer_login_api, medical_officer_dashboard_data, medical_officer_submit_notice,
-    verify_slmc_registration_api
+    verify_slmc_registration_api,
+    password_reset_api, patient_recovery_sync_api,
 )
 from taskcreate.views import create_task, health_check, get_tasks, delete_task
 from triage.views import submit_triage, doctor_triage_queue, mark_triage_reviewed, analyze_ppg_video
@@ -31,6 +32,7 @@ from accounts.family_views import (
     sync_location_tracking_api,
     get_location_exposure_api,
     add_lab_record_api,
+    get_all_lab_records_api,
     get_patient_lab_records_api,
 )
 
@@ -54,6 +56,8 @@ urlpatterns = [
     path("mobile/auth/login/", mobile_login),
     path("mobile/auth/me/", mobile_me),
     path("mobile/auth/logout/", mobile_logout),
+    path("password-reset/", password_reset_api),
+    path("api/patient/recovery-sync/", patient_recovery_sync_api),
 
     # Appointment Queue System Endpoints
     path("api/appointments/availability/", check_doctor_availability),
@@ -86,6 +90,7 @@ urlpatterns = [
     path("api/patient/family-tree/<int:patient_id>/", get_family_tree_api),
     path("api/mobile/location/sync/", sync_location_tracking_api),
     path("api/mobile/location/exposure/<int:patient_id>/", get_location_exposure_api),
+    path("api/lab/records/", get_all_lab_records_api),
     path("api/lab/records/add/", add_lab_record_api),
     path("api/lab/records/<int:patient_id>/", get_patient_lab_records_api),
 
