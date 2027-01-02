@@ -17,11 +17,37 @@ SEV_PATH = os.path.join(BASE_DIR, "Symptom-severity.csv")
 DESC_PATH = os.path.join(BASE_DIR, "symptom_Description.csv")
 PREC_PATH = os.path.join(BASE_DIR, "symptom_precaution.csv")
 
-# Load Model & Metadata
+import threading
+
+# Load Model & Metadata (with zero-downtime hot-reload support for continual learning)
+_MODEL_LOCK = threading.Lock()
+_MODEL_MTIME = os.path.getmtime(MODEL_PATH) if os.path.exists(MODEL_PATH) else 0.0
 artifacts = joblib.load(MODEL_PATH)
 model = artifacts["model"]
 le = artifacts["label_encoder"]
 symptom_columns = artifacts["symptom_columns"]
+
+
+def ensure_latest_model_loaded():
+    """Hot-reload best_disease_model.joblib in memory whenever continual learning updates it."""
+    global artifacts, model, le, symptom_columns, _MODEL_MTIME
+    if not os.path.exists(MODEL_PATH):
+        return False
+    current_mtime = os.path.getmtime(MODEL_PATH)
+    if current_mtime <= _MODEL_MTIME:
+        return False
+    with _MODEL_LOCK:
+        current_mtime = os.path.getmtime(MODEL_PATH)
+        if current_mtime <= _MODEL_MTIME:
+            return False
+        new_artifacts = joblib.load(MODEL_PATH)
+        artifacts = new_artifacts
+        model = new_artifacts["model"]
+        le = new_artifacts["label_encoder"]
+        symptom_columns = new_artifacts["symptom_columns"]
+        _MODEL_MTIME = current_mtime
+        print(f"[Continual Learning] Hot-reloaded updated disease model ({new_artifacts.get('model_name', 'RF')})", flush=True)
+        return True
 
 sev_df = pd.read_csv(SEV_PATH)
 sev_df['Symptom'] = sev_df['Symptom'].astype(str).str.strip().str.lower().str.replace(' ', '_')
@@ -847,6 +873,8 @@ def analyze_patient_consultation(transcript_text, patient_id=12, doctor_id=2, co
     4. Synthesizes ICD-10 Classification, Precautions & Safety Warnings
     5. Generates Data-Contract-Compatible JSON for Component 3
     """
+    ensure_latest_model_loaded()
+
     # 0. Sinhala Clinical Dialogue Parsing (Speaker separation & Negation handling)
     dialogue_info = None
     try:

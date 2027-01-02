@@ -13,3 +13,5 @@ pandas>=2.2
 scipy>=1.12
 scikit-learn==1.9.1
 imageio-ffmpeg>=0.5
+SpeechRecognition>=3.10
+opencv-python-headless>=4.10

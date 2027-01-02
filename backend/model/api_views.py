@@ -238,10 +238,10 @@ def analyze_voice_consultation_api(request):
                         transcript_text = ""
 
             except ImportError:
-                return JsonResponse({
-                    "status": "error",
-                    "message": "Whisper is not installed. Please run: pip install openai-whisper"
-                }, status=500)
+                # Cloud / low-RAM environments (e.g. Render Free 512MB) rely on Tier 1 Google Speech Recognition
+                # instead of PyTorch + Whisper; return a clean empty transcript rather than HTTP 500.
+                print("[Voice ASR] Offline Whisper not installed; continuing with Tier 1 ASR result.", flush=True)
+                transcript_text = ""
             except Exception as e:
                 err_str = str(e)
                 print(f"[Whisper ASR Error] {err_str}", flush=True)
@@ -380,3 +380,82 @@ def rag_recommend_medicines_api(request):
     Full RAG pipeline fusing Voice Symptoms + Labs + Exposure + Family Tree.
     """
     return rank_medicines_api(request)
+
+
+@csrf_exempt
+def ml_record_feedback_api(request):
+    """
+    POST /api/ml/feedback/
+    Record a doctor-confirmed clinical diagnosis so the disease model self-learns over time.
+    Payload: {
+        "symptoms": ["high_fever", "cough", "headache"],
+        "confirmed_disease": "Influenza",
+        "patient_id": 12,
+        "doctor_id": 2,
+        "predicted_disease": "Common Cold",
+        "confidence": 0.72,
+        "notes": "Doctor confirmed clinical diagnosis",
+        "retrain_now": false
+    }
+    """
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Only POST method allowed."}, status=405)
+    try:
+        from .continual_learning import record_confirmed_case
+
+        body = json.loads(request.body.decode("utf-8")) if request.body else {}
+        symptoms = body.get("symptoms") or []
+        if isinstance(symptoms, str):
+            symptoms = [s.strip() for s in symptoms.split(",") if s.strip()]
+
+        result = record_confirmed_case(
+            symptoms=symptoms,
+            confirmed_disease=body.get("confirmed_disease") or body.get("disease") or "",
+            patient_id=body.get("patient_id"),
+            doctor_id=body.get("doctor_id"),
+            predicted_disease=body.get("predicted_disease") or "",
+            confidence=float(body.get("confidence") or 0.0),
+            notes=body.get("notes") or "",
+            retrain_now=bool(body.get("retrain_now", False)),
+        )
+        return JsonResponse(result, status=201)
+    except ValueError as ve:
+        return JsonResponse({"status": "error", "message": str(ve)}, status=400)
+    except Exception as e:
+        return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
+
+@csrf_exempt
+def ml_retrain_api(request):
+    """
+    POST /api/ml/retrain/
+    Trigger Champion-vs-Challenger retraining on base dataset + doctor-confirmed cases.
+    Optional payload: {"force": false, "min_new_cases": 1}
+    """
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Only POST method allowed."}, status=405)
+    try:
+        from .continual_learning import retrain_disease_model
+
+        body = json.loads(request.body.decode("utf-8")) if request.body else {}
+        result = retrain_disease_model(
+            triggered_by="api_manual",
+            force=bool(body.get("force", False)),
+            min_new_cases=int(body.get("min_new_cases", 1) or 1),
+        )
+        return JsonResponse(result, status=200)
+    except Exception as e:
+        return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
+
+def ml_learning_status_api(request):
+    """
+    GET /api/ml/status/
+    Return continual learning stats, pending confirmed cases, and retraining history.
+    """
+    try:
+        from .continual_learning import get_learning_status
+
+        return JsonResponse(get_learning_status(), status=200)
+    except Exception as e:
+        return JsonResponse({"status": "error", "message": str(e)}, status=500)
