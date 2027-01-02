@@ -2,9 +2,10 @@ services:
   - type: web
     name: meditrack-backend
     runtime: python
+    plan: free
     rootDir: backend
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: gunicorn medicare_project.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
+    startCommand: gunicorn medicare_project.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
     healthCheckPath: /health-check/
     envVars:
       - key: DEBUG
@@ -13,6 +14,10 @@ services:
         generateValue: true
       - key: ALLOWED_HOSTS
         value: ".onrender.com,localhost,127.0.0.1"
+      - key: DATABASE_BACKEND
+        value: postgresql
+      - key: SUPABASE_URL
+        value: https://wixgbvdcwteghicynwvz.supabase.co
       - key: FRONTEND_URL
         sync: false
       - key: SUPABASE_DB_NAME
