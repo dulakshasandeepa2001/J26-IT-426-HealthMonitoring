@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import FamilyTreePedigreeCard from "@/features/doctor-dashboard/FamilyTreePedigreeCard";
 import { 
   Stethoscope, 
   LogOut, 
@@ -2371,6 +2372,12 @@ export default function DoctorDashboard() {
             })()}
 
           </section>
+
+          {/* Graphical Clinical Family Tree & Hereditary Background */}
+          <FamilyTreePedigreeCard
+            patientId={currentPatient?.id}
+            patientName={currentPatient?.name}
+          />
 
         </div>
 
