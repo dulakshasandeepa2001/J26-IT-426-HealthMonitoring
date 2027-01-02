@@ -238,10 +238,10 @@ def analyze_voice_consultation_api(request):
                         transcript_text = ""
 
             except ImportError:
-                return JsonResponse({
-                    "status": "error",
-                    "message": "Whisper is not installed. Please run: pip install openai-whisper"
-                }, status=500)
+                # Cloud / low-RAM environments (e.g. Render Free 512MB) rely on Tier 1 Google Speech Recognition
+                # instead of PyTorch + Whisper; return a clean empty transcript rather than HTTP 500.
+                print("[Voice ASR] Offline Whisper not installed; continuing with Tier 1 ASR result.", flush=True)
+                transcript_text = ""
             except Exception as e:
                 err_str = str(e)
                 print(f"[Whisper ASR Error] {err_str}", flush=True)
