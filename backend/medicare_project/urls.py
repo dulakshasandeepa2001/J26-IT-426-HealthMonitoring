@@ -24,7 +24,14 @@ from exposure_ml.views import (
     confirm_diagnosis,
     exposure_hotspots,
 )
-from model.api_views import analyze_voice_consultation_api, rank_medicines_api, rag_recommend_medicines_api
+from model.api_views import (
+    analyze_voice_consultation_api,
+    rank_medicines_api,
+    rag_recommend_medicines_api,
+    ml_record_feedback_api,
+    ml_retrain_api,
+    ml_learning_status_api,
+)
 from prescription_context.issued_views import patient_prescriptions_api
 from accounts.family_views import (
     save_family_profile_api,
@@ -79,6 +86,11 @@ urlpatterns = [
     path('api/consultation/analyze-voice/', analyze_voice_consultation_api, name='analyze_voice_consultation'),
     path('api/consultation/rank-medicines/', rank_medicines_api, name='rank_medicines'),
     path('api/consultation/rag-recommend/', rag_recommend_medicines_api, name='rag_recommend_medicines'),
+
+    # Continual Learning (Self-Learning Disease Model) Endpoints
+    path('api/ml/feedback/', ml_record_feedback_api, name='ml_record_feedback'),
+    path('api/ml/retrain/', ml_retrain_api, name='ml_retrain'),
+    path('api/ml/status/', ml_learning_status_api, name='ml_learning_status'),
 
     # Medical Officer / Public Health Inspector (PHI) Endpoints
     path("api/medical-officer/login/", medical_officer_login_api),
